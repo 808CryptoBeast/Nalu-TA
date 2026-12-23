@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS history_backfill (
+ symbol TEXT PRIMARY KEY,
+ cursor INTEGER NOT NULL,
+ checked INTEGER NOT NULL DEFAULT 0,
+ retry_at INTEGER NOT NULL DEFAULT 0,
+ attempts INTEGER NOT NULL DEFAULT 0,
+ windows INTEGER NOT NULL DEFAULT 0,
+ empty_windows INTEGER NOT NULL DEFAULT 0,
+ status TEXT NOT NULL DEFAULT 'queued',
+ error TEXT
+);

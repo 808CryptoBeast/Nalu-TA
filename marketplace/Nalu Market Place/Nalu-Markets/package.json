@@ -1,0 +1,19 @@
+{
+  "name": "nalu-markets",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "validate": "node scripts/validate-artifact.mjs",
+    "dev": "node scripts/embed.mjs && node scripts/dev.mjs",
+    "test": "node scripts/embed.mjs && node scripts/test.mjs && node scripts/standalone-test.mjs",
+    "verify": "npm test && npm run build && npm run validate",
+    "deploy": "npx wrangler deploy"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

@@ -1,0 +1,3 @@
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+export function localDB(){const db=new DatabaseSync(':memory:');for(const f of readdirSync(new URL('../drizzle/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort())db.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));return {prepare(sql){let p=db.prepare(sql);return {bind(...args){return {async all(){return {results:p.all(...args)}},async first(){return p.get(...args)},async run(){return {meta:{changes:p.run(...args).changes}}}}},async all(){return {results:p.all()}},async first(){return p.get()},async run(){return {meta:{changes:p.run().changes}}}}}}}

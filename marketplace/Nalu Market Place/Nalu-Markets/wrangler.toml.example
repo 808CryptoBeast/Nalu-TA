@@ -1,0 +1,16 @@
+name = "nalu-markets"
+main = "worker/standalone.js"
+compatibility_date = "2026-12-21"
+workers_dev = true
+
+[build]
+command = "node scripts/embed.mjs"
+
+[triggers]
+crons = ["0 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nalu-markets"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "drizzle"

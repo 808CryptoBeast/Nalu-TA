@@ -60,19 +60,16 @@ hourly scheduler.
 
 ## Launch from GitHub
 
-GitHub Actions verifies every push and pull request. The full application
-cannot run on GitHub Pages because Pages cannot provide the required `/api/*`
-routes, D1 database, or scheduled jobs.
+The repository root's GitHub Pages site links to a static preview of the
+frontend. Select practice mode to explore simulated chart data. The full
+application cannot run on GitHub Pages because Pages cannot provide the
+required `/api/*` routes, D1 database, or scheduled jobs; the preview also
+does not have the Worker's owner authentication.
 
-For deployment:
-
-1. Push this repository to GitHub.
-2. Add the required Cloudflare and owner-credential secrets.
-3. Open **Actions > Deploy to Cloudflare > Run workflow**.
-
-The workflow tests and builds the project before applying migrations and
-deploying. See [Deployment](docs/DEPLOYMENT.md) for setup instructions and
-local Wrangler deployment.
+The included workflows are in this project's `.github/workflows/` directory.
+GitHub recognizes them only when this project is the repository root, not
+while it is nested inside Nalu-TA. See [Deployment](docs/DEPLOYMENT.md) for
+Cloudflare setup and local Wrangler deployment.
 
 ## Development commands
 

@@ -13,7 +13,7 @@ Workers to host the application and GitHub Actions to deploy it.
 
 ## Create the Cloudflare database
 
-From the repository root:
+From the Nalu Markets project directory:
 
 ```bash
 npx wrangler login
@@ -27,7 +27,11 @@ is intentionally ignored.
 
 ## Configure GitHub Actions
 
-In the GitHub repository, open **Settings > Secrets and variables > Actions**
+The included workflow is recognized by GitHub only if this project is at the
+repository root. In Nalu-TA it is nested, so use the workstation deployment
+steps below instead.
+
+For a standalone repository, open **Settings > Secrets and variables > Actions**
 and create these repository secrets:
 
 | Secret | Value |
@@ -52,7 +56,8 @@ Cloudflare**, and choose **Run workflow**. The workflow:
 
 ## Deploy from a workstation
 
-Create `wrangler.toml` as described above, then run:
+From the Nalu Markets project directory, create `wrangler.toml` as described
+above, then run:
 
 ```bash
 npm ci

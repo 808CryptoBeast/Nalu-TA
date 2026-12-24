@@ -22,6 +22,8 @@ corrected. The complete repository verification command passes.
 | Medium | Stale historical-job leases were not visible in the archive overview. | Archive responses now expose active stale leases and mark jobs recovered from an expired `running` state. | D1 backfill and queue-fairness tests pass. |
 | Medium | Relative comparison labels did not clearly separate endpoint returns from correlation statistics calculated from consecutive daily samples. | Return cards now say “matched-span return” and identify the first-to-last matched close; correlation and beta state their consecutive-day basis. | Existing relative-performance calculations pass. |
 | Medium | The main chart had no textual equivalent or keyboard candle navigation. | Added a screen-reader summary, focus target, left/right navigation, and visible keyboard guidance. | Local runtime loaded 721 Kraken bars and updated the chart summary with OHLCV context and active overlays. |
+| High | The Bitstamp UI selected an archive route that did not exist, so its historical mode could not load real venue data. | Added validated Bitstamp daily OHLC collection, source-separated storage, readback, unsupported-pair reporting, and a 1D/weekly/calendar-only UI boundary. | Unit tests cover Bitstamp parsing and readback; the live local Worker returned 999 verified BTC daily candles in the latest request window. |
+| High | There was no one-step local workflow to search complete daily history for every configured asset without Cloudflare. | Added “Collect all daily venue history,” which sequentially searches Coinbase and Bitstamp to their documented search floors, reports unsupported pairs and failures, and keeps venue rows separate. | The button is present in the runtime Historical Data dialog. Real Coinbase and Bitstamp requests were verified locally. Collection remains intentionally in memory until the development server stops. |
 
 ## Files changed
 
@@ -37,6 +39,9 @@ corrected. The complete repository verification command passes.
 - `worker/archive.js` — shared exchange pacing, retry/backoff, and lease status.
 - `worker/router.js` — Kraken routing through the shared exchange fetch policy.
 - `scripts/test.mjs` — VWAP-session and calendar-gap regression tests.
+- `worker/archive.js` — Bitstamp daily-history collection and source-separated
+  archive retrieval.
+- `web/research.js` — Bitstamp archive selection and Bitstamp coverage display.
 
 Generated `dist/` and `worker/index.js` were rebuilt by the verification
 command and remain deployment artifacts rather than manually maintained source.

@@ -1,12 +1,33 @@
 /* Shared, owner-private archive and alerts. Site dispatch enforces owner access. */
 const DAY=86400000, archiveIntervals=new Set([1,5,15,30,60,240,1440,10080,21600]);
+let exchangeQueue=Promise.resolve(),exchangeNextAt=0;
+const exchangeDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function exchangeSlot(){
+ const previous=exchangeQueue;let release;exchangeQueue=new Promise(resolve=>release=resolve);await previous;
+ const remaining=exchangeNextAt-Date.now();if(remaining>0)await exchangeDelay(remaining);exchangeNextAt=Date.now()+110;release();
+}
+async function exchangeFetch(url,options={},timeout=10000){
+ for(let attempt=0;;attempt++){
+  await exchangeSlot();
+  let response;
+  try{response=await fetch(url,{...options,signal:AbortSignal.timeout(timeout)})}
+  catch(error){if(attempt>=3)throw error;await exchangeDelay(250*2**attempt);continue}
+  if(response.ok)return response;
+  if(attempt<3&&[408,429,500,502,503,504].includes(response.status)){
+   const retryAfter=Number(response.headers.get('Retry-After'));
+   await exchangeDelay(Number.isFinite(retryAfter)&&retryAfter>=0?Math.min(30000,retryAfter*1000):Math.min(8000,500*2**attempt));
+   continue;
+  }
+  throw Error('Exchange HTTP '+response.status);
+ }
+}
 const validBar=b=>[b.t,b.o,b.h,b.l,b.c,b.v].every(Number.isFinite)&&Number.isSafeInteger(b.t)&&b.t>0&&b.t<=Date.now()+DAY&&b.l>0&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c)&&b.v>=0;
 const normalized=rows=>[...new Map(rows.filter(validBar).map(b=>[b.t,b])).values()].sort((a,b)=>a.t-b.t);
 async function storeBars(db,venue,symbol,i,rows){if(!db)return;let valid=normalized(rows);for(let at=0;at<valid.length;at+=500){let chunk=valid.slice(at,at+500).map(b=>[b.t,b.o,b.h,b.l,b.c,b.v,Number.isFinite(b.w)?b.w:null,Number.isFinite(b.trades)?b.trades:null]);await db.prepare("INSERT INTO market_candles(venue,symbol,interval,t,o,h,l,c,v,w,trades) SELECT ?,?,?,json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]'),json_extract(value,'$[7]') FROM json_each(?) WHERE true ON CONFLICT(venue,symbol,interval,t) DO UPDATE SET o=excluded.o,h=excluded.h,l=excluded.l,c=excluded.c,v=excluded.v,w=excluded.w,trades=excluded.trades").bind(venue,symbol,i,JSON.stringify(chunk)).run()}}
 async function stored(db,venue,symbol,i,before=Date.now()+DAY,limit=3000){if(!db)return [];let sql=venue==='kraken'?"SELECT t,o,h,l,c,v,w,trades,venue FROM market_candles WHERE symbol=? AND interval=? AND t<? AND venue IN ('kraken','kraken-import') ORDER BY t DESC, venue ASC LIMIT ?":"SELECT t,o,h,l,c,v,w,trades,venue FROM market_candles WHERE symbol=? AND interval=? AND t<? AND venue='coinbase' ORDER BY t DESC LIMIT ?";let rows=(await db.prepare(sql).bind(symbol,i,before,limit).all()).results||[];return normalized(rows.reverse())}
 async function coverage(db,symbol,i){if(!db)return [];return (await db.prepare("SELECT venue,COUNT(*) AS bars,MIN(t) AS first,MAX(t) AS last FROM market_candles WHERE symbol=? AND interval=? GROUP BY venue").bind(symbol,i).all()).results||[]}
 async function krakenBars(symbol,i){const {result,receivedAt}=await upstream('OHLC?pair='+pair(symbol)+'&interval='+i);const k=Object.keys(result).find(k=>k!=='last'&&Array.isArray(result[k]));if(!k)throw Error('No candles returned');return {receivedAt,rows:normalized(result[k].map(r=>({t:+r[0]*1000,o:+r[1],h:+r[2],l:+r[3],c:+r[4],w:+r[5],v:+r[6],trades:+r[7],venue:'kraken'})))}}
-async function coinbaseWindow(symbol,before){let end=Math.min(Math.floor(Date.now()/DAY)*DAY+DAY,Math.floor(before/DAY)*DAY),start=end-290*DAY;let url='https://api.exchange.coinbase.com/products/'+symbol+'-USD/candles?granularity=86400&start='+encodeURIComponent(new Date(start).toISOString())+'&end='+encodeURIComponent(new Date(end).toISOString());let resp=await fetch(url,{headers:{Accept:'application/json','User-Agent':'NaluMarkets/1.0'},signal:AbortSignal.timeout(10000)});if(!resp.ok)throw Error('Coinbase history HTTP '+resp.status);let j=await resp.json();if(!Array.isArray(j))throw Error('Invalid Coinbase response');return {cursor:start,rows:normalized(j.map(r=>({t:+r[0]*1000,l:+r[1],h:+r[2],o:+r[3],c:+r[4],v:+r[5],venue:'coinbase'})).filter(b=>b.t>=start&&b.t<end&&b.t+DAY<=Date.now()))}}
+async function coinbaseWindow(symbol,before){let end=Math.min(Math.floor(Date.now()/DAY)*DAY+DAY,Math.floor(before/DAY)*DAY),start=end-290*DAY;let url='https://api.exchange.coinbase.com/products/'+symbol+'-USD/candles?granularity=86400&start='+encodeURIComponent(new Date(start).toISOString())+'&end='+encodeURIComponent(new Date(end).toISOString());let resp=await exchangeFetch(url,{headers:{Accept:'application/json','User-Agent':'NaluMarkets/1.0'}},10000);let j=await resp.json();if(!Array.isArray(j))throw Error('Invalid Coinbase response');return {cursor:start,rows:normalized(j.map(r=>({t:+r[0]*1000,l:+r[1],h:+r[2],o:+r[3],c:+r[4],v:+r[5],venue:'coinbase'})).filter(b=>b.t>=start&&b.t<end&&b.t+DAY<=Date.now()))}}
 const alertConditions=new Set(['above','below','rsiAbove','rsiBelow']);
 function rsi14(rows){let closes=rows.map(b=>b.c);if(closes.length<15)return null;let up=0,down=0;for(let i=1;i<closes.length;i++){let d=closes[i]-closes[i-1],u=Math.max(0,d),l=Math.max(0,-d);if(i<=14){up+=u;down+=l;if(i===14){up/=14;down/=14}}else{up=(up*13+u)/14;down=(down*13+l)/14}}return down===0?up===0?50:100:100-100/(1+up/down)}
 const crossed=(p,v,t,cond)=>Number.isFinite(p)&&Number.isFinite(v)&&(cond.toLowerCase().endsWith('above')?p<t&&v>=t:p>t&&v<=t);
@@ -43,14 +64,14 @@ async function collectHistorical(db,limit=2){
  const now=Date.now(),jobs=(await db.prepare("SELECT * FROM history_backfill WHERE status!='scanned' AND retry_at<=? ORDER BY checked ASC,symbol ASC LIMIT ?").bind(now,limit).all()).results||[],out=[];
  for(const j of jobs){
   // Lease prevents concurrent monitor/manual batches from claiming the same cursor.
-  const claim=await db.prepare("UPDATE history_backfill SET checked=?,retry_at=?,status='running' WHERE symbol=? AND cursor=? AND retry_at<=?").bind(now,now+120000,j.symbol,j.cursor,now).run();
+  const claim=await db.prepare("UPDATE history_backfill SET checked=?,retry_at=?,status='running',error=NULL WHERE symbol=? AND cursor=? AND retry_at<=?").bind(now,now+120000,j.symbol,j.cursor,now).run();
   if(!claim.meta?.changes)continue;
   try{
    const r=await coinbaseWindow(j.symbol,j.cursor);
    await storeBars(db,'coinbase',j.symbol,1440,r.rows);
    const status=r.cursor<=archiveFloor?'scanned':'queued';
    await db.prepare("UPDATE history_backfill SET cursor=?,retry_at=0,attempts=0,windows=windows+1,empty_windows=empty_windows+?,status=?,error=NULL WHERE symbol=? AND cursor=?").bind(r.cursor,r.rows.length?0:1,status,j.symbol,j.cursor).run();
-   out.push({symbol:j.symbol,bars:r.rows.length,status});
+   out.push({symbol:j.symbol,bars:r.rows.length,status,recovered:j.status==='running'});
   }catch(e){
    const delay=Math.min(86400000,3600000*2**Math.min(j.attempts,5));
    await db.prepare("UPDATE history_backfill SET attempts=attempts+1,retry_at=?,status='retry',error=? WHERE symbol=? AND cursor=?").bind(now+delay,String(e.message).slice(0,180),j.symbol,j.cursor).run();
@@ -62,5 +83,5 @@ async function collectHistorical(db,limit=2){
 async function archiveOverview(db){
  const queue=(await db.prepare("SELECT * FROM history_backfill ORDER BY symbol").all()).results||[];
  const rows=(await db.prepare("SELECT symbol,venue,interval,COUNT(*) bars,MIN(t) first,MAX(t) last FROM market_candles GROUP BY symbol,venue,interval").all()).results||[];
- return {assets:[...allowed].map(symbol=>({symbol,queue:queue.find(q=>q.symbol===symbol)||null,coverage:rows.filter(r=>r.symbol===symbol)})),floor:archiveFloor,at:Date.now()};
+ return {assets:[...allowed].map(symbol=>({symbol,queue:queue.find(q=>q.symbol===symbol)||null,coverage:rows.filter(r=>r.symbol===symbol)})),staleLeases:queue.filter(q=>q.status==='running'&&q.retry_at>Date.now()).length,floor:archiveFloor,at:Date.now()};
 }

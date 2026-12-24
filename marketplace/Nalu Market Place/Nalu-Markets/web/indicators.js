@@ -19,7 +19,7 @@ const TA=(()=>{
   const c=d.map(b=>b.c),atr=rma(trueRange(d),n.ATR),e12=ema(c,12),e26=ema(c,26),macd=e12.map((v,i)=>v==null||e26[i]==null?null:v-e26[i]),signal=ema(macd,9),hist=macd.map((v,i)=>signal[i]==null?null:v-signal[i]);
   const high=range(d,n.STOCH,true),low=range(d,n.STOCH,false),stoch=c.map((v,i)=>high[i]==null?null:high[i]===low[i]?50:100*(v-low[i])/(high[i]-low[i]));
   let volume=0;const obv=d.map((b,i)=>{if(i)volume+=Math.sign(b.c-d[i-1].c)*b.v;return volume});
-  let cum=0,weight=0;const vwap=d.map(b=>{cum+=(Number.isFinite(b.w)&&b.w>0?b.w:(b.h+b.l+b.c)/3)*b.v;weight+=b.v;return weight?cum/weight:null});
+  let cum=0,weight=0,session=null;const vwap=d.map(b=>{const day=Math.floor(b.t/86400000);if(day!==session){cum=0;weight=0;session=day}cum+=(Number.isFinite(b.w)&&b.w>0?b.w:(b.h+b.l+b.c)/3)*b.v;weight+=b.v;return weight?cum/weight:null});
   const tenkan=midpoint(d,9),kijun=midpoint(d,26),spanA=shift(tenkan.map((v,i)=>v==null||kijun[i]==null?null:(v+kijun[i])/2),26),spanB=shift(midpoint(d,52),26);
   const mid=sma(c,n.BOLL),upper=mid.map((v,i)=>v==null?null:v+2*Math.sqrt(mean(c.slice(i-n.BOLL+1,i+1).map(x=>(x-v)**2)))),lower=mid.map((v,i)=>v==null?null:2*v-upper[i]);
   const kc=ema(c,n.KELTNER),ka=rma(trueRange(d),n.KELTNER);

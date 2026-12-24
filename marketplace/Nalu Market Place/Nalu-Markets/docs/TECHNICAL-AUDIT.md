@@ -1,0 +1,101 @@
+# Nalu Markets Technical Audit
+
+Audit completed on 2026-12-24. This report records the changes and the
+verification that was completed in the current repository. It does not claim
+that cloud infrastructure or every device-specific interaction was tested.
+
+## Summary
+
+The existing application was preserved and refined. The static introduction
+was redesigned, the workstation's internal source and calculation paths were
+reviewed, and focused correctness, resilience, and accessibility issues were
+corrected. The complete repository verification command passes.
+
+## Issues discovered and corrected
+
+| Severity | Issue | Correction | Verification |
+| --- | --- | --- | --- |
+| High | The static landing-page workstation link used a duplicated `marketplace/` path and did not resolve relative to the Pages entry page. | Corrected the workstation URL in the root landing page. | The target file exists and the browser opened the workstation page directly. |
+| High | VWAP accumulated over all loaded history, so its value changed with history depth despite a UTC session interpretation being expected. | VWAP now resets at each UTC day boundary and the UI identifies it as “UTC session VWAP.” | Added a regression test covering multiple candles in one session and the next-session reset. |
+| High | Calendar aggregates could report a period complete when a missing day was offset by a duplicate row. | Aggregation now tracks distinct UTC dates and verifies each expected date in the period. | Added a regression fixture with a duplicate and a missing day; the period is marked partial. |
+| Medium | Kraken and Coinbase requests had no shared pacing or bounded retry behavior. | Added a shared request queue, 110 ms pacing, timeout handling, bounded retries, Retry-After support, and exponential backoff. | Existing API, archive, and depth route tests pass after the change. |
+| Medium | Stale historical-job leases were not visible in the archive overview. | Archive responses now expose active stale leases and mark jobs recovered from an expired `running` state. | D1 backfill and queue-fairness tests pass. |
+| Medium | Relative comparison labels did not clearly separate endpoint returns from correlation statistics calculated from consecutive daily samples. | Return cards now say “matched-span return” and identify the first-to-last matched close; correlation and beta state their consecutive-day basis. | Existing relative-performance calculations pass. |
+| Medium | The main chart had no textual equivalent or keyboard candle navigation. | Added a screen-reader summary, focus target, left/right navigation, and visible keyboard guidance. | Local runtime loaded 721 Kraken bars and updated the chart summary with OHLCV context and active overlays. |
+
+## Files changed
+
+- `index.html` — new responsive Nalu Markets landing page, light/dark control,
+  animated market/ocean visual, philosophy, and unobtrusive deployment notice.
+- `web/index.html` — chart accessibility attributes and textual summary.
+- `web/style.css` — screen-reader-only utility.
+- `web/app.js` — keyboard chart inspection, chart summary updates, and VWAP
+  terminology.
+- `web/indicators.js` — UTC-session VWAP reset.
+- `web/timeframes.js` — distinct-date coverage validation for calendar candles.
+- `web/research.js` — clarified matched-span return labels.
+- `worker/archive.js` — shared exchange pacing, retry/backoff, and lease status.
+- `worker/router.js` — Kraken routing through the shared exchange fetch policy.
+- `scripts/test.mjs` — VWAP-session and calendar-gap regression tests.
+
+Generated `dist/` and `worker/index.js` were rebuilt by the verification
+command and remain deployment artifacts rather than manually maintained source.
+
+## Test results
+
+`npm run verify` completed successfully:
+
+- Indicator, candle validation, duplicate handling, and API route tests passed.
+- D1 migration, import/readback, alert CRUD, crossing, and UTC calendar tests
+  passed.
+- All-asset queue fairness, Coinbase window persistence, order-book,
+  relative-performance, alternative-indicator, and impact-math tests passed.
+- Standalone owner authentication, HTTPS enforcement, cross-origin mutation
+  rejection, and cron binding checks passed.
+- Production build and artifact validation passed.
+
+The local Worker was also started on port 4173 and the workstation successfully
+loaded verified Kraken candles in a browser session.
+
+## Verified data and implementation boundaries
+
+- Source-specific Kraken, Coinbase, and Bitstamp paths remain separated.
+- Candles are validated, deduplicated, and sorted in the existing archive
+  pipeline.
+- Calendar aggregation explicitly marks incomplete date coverage as partial.
+- The static Pages preview cannot provide `/api/*`, D1, scheduled tasks, or
+  authenticated owner access. The landing disclosure states this limitation.
+- Alerts are sampled by the hourly Worker schedule and more frequently while
+  the owner workstation is visible. The UI already warns that notification may
+  be delayed and brief crossings or gaps can be missed.
+- Measured order-book impact remains an estimate and is not an executable quote.
+- Backtest results exclude slippage, taxes, and liquidity constraints.
+
+## Data-source limitations
+
+External vendor coverage, pair availability, history start dates, and rate
+limits are controlled by each exchange. The archive dashboard reports stored
+coverage and queue state; “scanned” does not mean every requested date
+contained a vendor candle. No missing rows were fabricated.
+
+## Remaining risks and future verification
+
+1. **Production cloud execution:** A live D1 database, Cloudflare secrets,
+   scheduler, and production exchange traffic were not modified or exercised.
+2. **Alert delivery:** Browser notification delivery and long-duration cron
+   behavior require an isolated Cloudflare deployment test. No production
+   alerts were created, modified, deleted, or triggered.
+3. **Drawing and touch matrix:** Core drawing code was reviewed, but every
+   drawing tool still requires a full pointer/touch regression pass across
+   desktop and mobile scales.
+4. **Indicator references:** The test suite now covers more alignment and
+   aggregation boundaries, but additional independent fixture sets should be
+   used for every configurable indicator and period before making certification
+   claims.
+5. **Accessibility:** The price chart now has a keyboard/text path; comparison,
+   research, and equity canvases still need equivalent textual tables for full
+   cross-application accessibility.
+6. **Deployment structure:** This project is nested inside the outer Pages
+   repository and its workflows are only recognized if the Nalu-Markets
+   directory is deployed as its own repository root. See `docs/DEPLOYMENT.md`.
+

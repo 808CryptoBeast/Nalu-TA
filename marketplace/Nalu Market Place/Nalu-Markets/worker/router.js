@@ -6,8 +6,7 @@ const json = (obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:
 const memo = new Map();
 async function upstream(path, ttl=4000) {
  const cached=memo.get(path);if(cached&&Date.now()-cached.at<ttl)return cached.data;
- const response=await fetch('https://api.kraken.com/0/public/'+path,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(9000)});
- if(!response.ok)throw Error('Exchange HTTP '+response.status);
+ const response=await exchangeFetch('https://api.kraken.com/0/public/'+path,{headers:{Accept:'application/json'}},9000);
  const body=await response.json();if(body.error?.length)throw Error(body.error.join('; '));if(!body.result)throw Error('Invalid exchange response');
  const data={result:body.result,receivedAt:Date.now()};if(memo.size>200)memo.clear();memo.set(path,{at:Date.now(),data});return data;
 }

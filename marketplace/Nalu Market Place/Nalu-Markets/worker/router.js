@@ -4,6 +4,14 @@ const canonicalSymbol=s=>({'XBT':'BTC','XDG':'DOGE'}[String(s||'').toUpperCase()
 let marketDirectory=null,marketDirectoryAt=0,marketDirectoryPending=null;
 const aliases = {LTC:['LTCUSD','XLTCZUSD'],BCH:['BCHUSD','XBCHZUSD'],DOT:['DOTUSD','XDOTZUSD'],ATOM:['ATOMUSD','XATOMZUSD'],UNI:['UNIUSD','XUNIZUSD'],AAVE:['AAVEUSD','XAAVEZUSD'],ALGO:['ALGOUSD','XALGOZUSD'],HBAR:['HBARUSD','XHBARZUSD'],NEAR:['NEARUSD','XNEARZUSD'],SUI:['SUIUSD','XSUIZUSD'],APT:['APTUSD','XAPTZUSD'],ARB:['ARBUSD','XARBZUSD'],OP:['OPUSD','XOPZUSD'],FIL:['FILUSD','XFILZUSD'],ETC:['ETCUSD','XETCZUSD'],TRX:['TRXUSD','XTRXZUSD'],XTZ:['XTZUSD','XXTZZUSD'],INJ:['INJUSD','XINJZUSD'],RENDER:['RENDERUSD','XRENDERZUSD'],PEPE:['PEPEUSD','XPEPEZUSD'],SHIB:['SHIBUSD','XSHIBZUSD'],USDC:['USDCUSD','XUSDCZUSD'],BTC:['XXBTZUSD','XBTUSD','BTCUSD'],ETH:['XETHZUSD','ETHUSD'],XRP:['XXRPZUSD','XRPUSD'],SOL:['SOLUSD'],FLR:['FLRUSD'],ADA:['ADAUSD'],AVAX:['AVAXUSD'],LINK:['LINKUSD'],DOGE:['XXDGZUSD','XDGUSD','DOGEUSD'],XLM:['XXLMZUSD','XLMUSD']};
 const intervals = new Set([1,5,15,30,60,240,1440,10080,21600]);
+const macroCatalog=[
+ {id:'DGS10',name:'US 10-Year Treasury Yield',category:'rates',source:'FRED',series:'DGS10',unit:'percent',frequency:'business-day',configured:false},
+ {id:'DFF',name:'Effective Federal Funds Rate',category:'rates',source:'FRED',series:'DFF',unit:'percent',frequency:'daily',configured:false},
+ {id:'DTWEXBGS',name:'Trade-Weighted US Dollar Index',category:'currency',source:'FRED',series:'DTWEXBGS',unit:'index',frequency:'business-day',configured:false},
+ {id:'GOLD',name:'Gold',category:'commodity',source:'FRED-compatible market adapter',series:'GOLDAMGBD228NLBM',unit:'USD per troy ounce',frequency:'business-day',configured:false},
+ {id:'SP500',name:'S&P 500',category:'equity',source:'FRED',series:'SP500',unit:'index',frequency:'business-day',configured:false},
+ {id:'NASDAQCOM',name:'NASDAQ Composite',category:'equity',source:'FRED',series:'NASDAQCOM',unit:'index',frequency:'business-day',configured:false}
+];
 const json = (obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 const memo = new Map();
 async function upstream(path, ttl=4000, force=false) {
@@ -45,6 +53,16 @@ const marketPair=async(symbol,venue='kraken')=>(await marketAsset(symbol,venue))
 async function route(request,env){
  const u=new URL(request.url),path=u.pathname;
  const ar=await archiveRoute(request,env,u);if(ar)return ar;
+ if(path==='/api/macro/catalog'){
+  const configured=Boolean(env?.MACRO_DATA_URL&&env?.MACRO_DATA_TOKEN),catalog=macroCatalog.map(x=>({...x,configured:configured&&Boolean(x.series),status:configured?'configured':'not-configured'}));
+  return json({configured,provider:'adapter',catalog,limitations:'No macro observations are returned until a verified provider adapter and server-side credentials are configured. Trading-session calendars and source revisions remain provider-specific.'});
+ }
+ if(path==='/api/macro/series'){
+  const id=String(u.searchParams.get('id')||'').toUpperCase(),item=macroCatalog.find(x=>x.id===id);
+  if(!item)return json({error:'Unknown macro series'},400);
+  if(!env?.MACRO_DATA_URL||!env?.MACRO_DATA_TOKEN)return json({error:'Macro series adapter is not configured. No observations were substituted.',series:item,candles:[],status:'not-configured'},503);
+  return json({error:'Configured macro adapter transport is not implemented. Refusing to fabricate observations.',series:item,candles:[],status:'not-implemented'},503);
+ }
  if(path==='/api/markets'){
   const query=(u.searchParams.get('q')||'').trim().toUpperCase(),limit=Math.min(100,Math.max(1,Number(u.searchParams.get('limit'))||40));
   try{const directory=await discoverMarkets();const assets=directory.assets.filter(a=>!query||a.symbol.includes(query)||a.name.toUpperCase().includes(query)).slice(0,limit);return json({assets,errors:directory.errors,total:directory.assets.length,at:directory.at})}

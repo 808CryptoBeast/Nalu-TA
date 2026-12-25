@@ -24,7 +24,7 @@ const Market = (() => {
   const saved=await archived(k),latest=cache.get(k);let combined=merge(merge(merge(saved,latest?.rows||[]),rows),latest?.at>j.receivedAt?(latest.rows.filter(x=>x.t>=rows.at(-1).t)):[]);
   const out={rows:combined,archiveError:j.archiveError,at:Math.max(j.receivedAt,latest?.at||0),restAt:j.receivedAt};cache.set(k,out);archive(k,combined,tf);errors.delete(k);return out;
  }
- async function refreshQuotes(){if(pending||!active)return;pending=true;try{let j=await request('/api/tickers');if(j.source!=='Kraken spot')throw Error('Source mismatch');for(const [s,q] of Object.entries(j.quotes)){if(!symbols.includes(s)||!(q.last>0))continue; if(!quotes[s]||(!quotes[s].exchangeTime||Date.now()-quotes[s].receivedAt>25000)&&quotes[s].receivedAt<=q.receivedAt)quotes[s]={...q,change:q.change??null};}notify('quotes')}catch(e){notify('quotes')}finally{pending=false}}
+ async function refreshQuotes(){if(pending||!active)return;pending=true;try{let dynamic=watched?.s&&!symbols.includes(watched.s)?'&symbols='+encodeURIComponent(watched.s):'';let j=await request('/api/tickers?symbols='+encodeURIComponent(symbols.join(','))+(dynamic?'&extra='+encodeURIComponent(watched.s):''));if(j.source!=='Kraken spot')throw Error('Source mismatch');for(const [s,q] of Object.entries(j.quotes)){if(!(q.last>0))continue; if(!quotes[s]||(!quotes[s].exchangeTime||Date.now()-quotes[s].receivedAt>25000)&&quotes[s].receivedAt<=q.receivedAt)quotes[s]={...q,change:q.change??null};}notify('quotes')}catch(e){notify('quotes')}finally{pending=false}}
  function stop(){active=false;generation++;clearTimeout(reconnect);if(socket){socket.onclose=null;socket.close();socket=null}watched=null;streamState='offline';}
  function connect(){if(!active||!watched)return;let g=++generation;clearTimeout(reconnect);if(socket){socket.onclose=null;socket.close()}streamState='connecting';notify('status');
   try{socket=new WebSocket('wss://ws.kraken.com/v2')}catch{retry(g);return}
@@ -41,8 +41,9 @@ const Market = (() => {
  }
  function retry(g){if(g!==generation||!active)return;streamState='polling';notify('status');clearTimeout(reconnect);reconnect=setTimeout(connect,Math.min(60000,2000*2**Math.min(retries++,5)))}
  function watch(s,tf){active=true;watched={s,tf};lastCandleUpdate=0;connect();refreshQuotes()}
+ function addSymbol(s){if(typeof s==='string'&&!symbols.includes(s))symbols.push(s)}
  setInterval(()=>{if(!active)return;if(socket?.readyState===1&&Date.now()-lastSocketMessage>25000){socket.close()}refreshQuotes();notify('status')},20000);
  async function clearArchive(){try{const db=await archiveDB;if(db)await new Promise(resolve=>{const tx=db.transaction('candles','readwrite');tx.objectStore('candles').clear();tx.oncomplete=tx.onerror=tx.onabort=()=>resolve()})}catch{}}
  function prepend(s,tf,rows){let k=key(s,tf),old=cache.get(k);let out={...old,rows:normalize([...rows,...(old?.rows||[])])};cache.set(k,out);return out}
- return {prepend,clearArchive,intervals,symbols,cache,quotes,error:(s,tf)=>errors.get(key(s,tf)),history,watch,stop,refreshQuotes,subscribe:f=>listeners.add(f),get:(s,tf)=>cache.get(key(s,tf)),streaming:()=>streamState==='streaming'&&Date.now()-lastCandleUpdate<45000,status:()=>streamState,valid,normalize,merge};
+ return {prepend,clearArchive,intervals,symbols,addSymbol,cache,quotes,error:(s,tf)=>errors.get(key(s,tf)),history,watch,stop,refreshQuotes,subscribe:f=>listeners.add(f),get:(s,tf)=>cache.get(key(s,tf)),streaming:()=>streamState==='streaming'&&Date.now()-lastCandleUpdate<45000,status:()=>streamState,valid,normalize,merge};
 })();

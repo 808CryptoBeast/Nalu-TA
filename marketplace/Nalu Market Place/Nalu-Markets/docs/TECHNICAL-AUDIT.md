@@ -24,6 +24,7 @@ corrected. The complete repository verification command passes.
 | Medium | The main chart had no textual equivalent or keyboard candle navigation. | Added a screen-reader summary, focus target, left/right navigation, and visible keyboard guidance. | Local runtime loaded 721 Kraken bars and updated the chart summary with OHLCV context and active overlays. |
 | High | The Bitstamp UI selected an archive route that did not exist, so its historical mode could not load real venue data. | Added validated Bitstamp daily OHLC collection, source-separated storage, readback, unsupported-pair reporting, and a 1D/weekly/calendar-only UI boundary. | Unit tests cover Bitstamp parsing and readback; the live local Worker returned 999 verified BTC daily candles in the latest request window. |
 | High | There was no one-step local workflow to search complete daily history for every configured asset without Cloudflare. | Added “Collect all daily venue history,” which sequentially searches Coinbase and Bitstamp to their documented search floors, reports unsupported pairs and failures, and keeps venue rows separate. | The button is present in the runtime Historical Data dialog. Real Coinbase and Bitstamp requests were verified locally. Collection remains intentionally in memory until the development server stops. |
+| High | Asset selection was hard-coded to 32 symbols, preventing valid tokens from being analyzed even when public exchanges offered real USD markets. | Added cached, rate-limited market discovery across Kraken, Coinbase, and Bitstamp. Watchlist search displays verified venue availability, persists additions locally, and resolves the correct Kraken pair dynamically. | Automated discovery tests pass. A live BONK search found all three venues, and selection loaded 721 real Kraken daily candles. |
 
 ## Files changed
 
@@ -42,6 +43,10 @@ corrected. The complete repository verification command passes.
 - `worker/archive.js` — Bitstamp daily-history collection and source-separated
   archive retrieval.
 - `web/research.js` — Bitstamp archive selection and Bitstamp coverage display.
+- `worker/router.js` — multi-venue catalog discovery, dynamic symbol
+  validation, and pair resolution.
+- `web/market.js` and `web/app.js` — persistent custom assets, verified market
+  search, and automatic source selection.
 
 Generated `dist/` and `worker/index.js` were rebuilt by the verification
 command and remain deployment artifacts rather than manually maintained source.
@@ -55,6 +60,8 @@ command and remain deployment artifacts rather than manually maintained source.
   passed.
 - All-asset queue fairness, Coinbase window persistence, order-book,
   relative-performance, alternative-indicator, and impact-math tests passed.
+- Market catalog discovery, dynamic venue validation, and non-default token
+  Bitstamp readback tests passed.
 - Standalone owner authentication, HTTPS enforcement, cross-origin mutation
   rejection, and cron binding checks passed.
 - Production build and artifact validation passed.
@@ -65,6 +72,8 @@ loaded verified Kraken candles in a browser session.
 ## Verified data and implementation boundaries
 
 - Source-specific Kraken, Coinbase, and Bitstamp paths remain separated.
+- 745 USD market symbols were discovered in the live local validation run.
+  Search results identify every available venue and never combine venue candles.
 - Candles are validated, deduplicated, and sorted in the existing archive
   pipeline.
 - Calendar aggregation explicitly marks incomplete date coverage as partial.

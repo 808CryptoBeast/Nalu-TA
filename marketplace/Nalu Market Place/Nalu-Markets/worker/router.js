@@ -12,6 +12,14 @@ const macroCatalog=[
  {id:'SP500',name:'S&P 500',category:'equity',source:'FRED',series:'SP500',unit:'index',frequency:'business-day',configured:false},
  {id:'NASDAQCOM',name:'NASDAQ Composite',category:'equity',source:'FRED',series:'NASDAQCOM',unit:'index',frequency:'business-day',configured:false}
 ];
+const xrplCatalog=[
+ {id:'dex',name:'XRPL DEX activity',contract:'ledger.activity',fields:['base_asset','quote_asset','executed_volume','trade_count','window_start','window_end'],privacy:'No account identities required'},
+ {id:'amm',name:'AMM pool conditions',contract:'ledger.amm',fields:['asset_pair','liquidity','trading_fee','auction_slot','pool_share','timestamp'],privacy:'Public ledger data only'},
+ {id:'flows',name:'Verified exchange flows',contract:'ledger.exchange_flows',fields:['exchange_id','asset','inflow','outflow','confidence','timestamp'],privacy:'Exchange classification must be verified'},
+ {id:'large',name:'Large-account activity',contract:'ledger.large_accounts',fields:['threshold','asset','transaction_count','volume','timestamp'],privacy:'Pseudonymous ledger addresses; no wallet ownership inference'},
+ {id:'issuer',name:'Issuer and supply context',contract:'ledger.issuer',fields:['issuer','currency','supply','holders_estimate','trustline_count','timestamp'],privacy:'Public issuance data only'},
+ {id:'network',name:'Network transaction activity',contract:'ledger.network',fields:['transaction_count','active_accounts','amendment_state','ledger_index','timestamp'],privacy:'Aggregated network data only'}
+];
 const json = (obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 const memo = new Map();
 async function upstream(path, ttl=4000, force=false) {
@@ -62,6 +70,16 @@ async function route(request,env){
   if(!item)return json({error:'Unknown macro series'},400);
   if(!env?.MACRO_DATA_URL||!env?.MACRO_DATA_TOKEN)return json({error:'Macro series adapter is not configured. No observations were substituted.',series:item,candles:[],status:'not-configured'},503);
   return json({error:'Configured macro adapter transport is not implemented. Refusing to fabricate observations.',series:item,candles:[],status:'not-implemented'},503);
+ }
+ if(path==='/api/xrpl/contracts'){
+  const configured=Boolean(env?.NALULF_BASE_URL&&env?.NALULF_TOKEN);
+  return json({configured,contracts:xrplCatalog.map(x=>({...x,status:configured?'configured':'not-configured'})),principles:'Observed ledger activity and inferred relationships remain separate. No private wallet ownership, credentials, or holder identities are collected.',limitations:'NaluLF is not configured or available to this deployment. No on-chain observations are substituted.'});
+ }
+ if(path==='/api/xrpl/activity'){
+  const id=String(u.searchParams.get('id')||''),contract=xrplCatalog.find(x=>x.id===id);
+  if(!contract)return json({error:'Unknown XRPL contract'},400);
+  if(!env?.NALULF_BASE_URL||!env?.NALULF_TOKEN)return json({error:'NaluLF adapter is not configured. No ledger activity was substituted.',contract,observations:[],status:'not-configured'},503);
+  return json({error:'Configured NaluLF transport is not implemented. Refusing to fabricate ledger observations.',contract,observations:[],status:'not-implemented'},503);
  }
  if(path==='/api/markets'){
   const query=(u.searchParams.get('q')||'').trim().toUpperCase(),limit=Math.min(100,Math.max(1,Number(u.searchParams.get('limit'))||40));

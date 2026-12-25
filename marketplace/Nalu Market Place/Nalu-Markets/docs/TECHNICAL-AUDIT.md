@@ -26,6 +26,7 @@ corrected. The complete repository verification command passes.
 | High | There was no one-step local workflow to search complete daily history for every configured asset without Cloudflare. | Added “Collect all daily venue history,” which sequentially searches Coinbase and Bitstamp to their documented search floors, reports unsupported pairs and failures, and keeps venue rows separate. | The button is present in the runtime Historical Data dialog. Real Coinbase and Bitstamp requests were verified locally. Collection remains intentionally in memory until the development server stops. |
 | High | Asset selection was hard-coded to 32 symbols, preventing valid tokens from being analyzed even when public exchanges offered real USD markets. | Added cached, rate-limited market discovery across Kraken, Coinbase, and Bitstamp. Watchlist search displays verified venue availability, persists additions locally, and resolves the correct Kraken pair dynamically. | Automated discovery tests pass. A live BONK search found all three venues, and selection loaded 721 real Kraken daily candles. |
 | Medium | The landing page used a generic chart illustration and did not express the Nalu logo's mahina, ʻiwa, candlestick-wave, and Polynesian identity. | Rebuilt the landing around the supplied logo as a preserved source image with screen-blended Canvas layers for symbolic candle fluctuation, ocean currents, mahina illumination, ʻiwa depth, geometric lighting and cursor parallax. | Dark and ivory light modes were visually checked. A 390 px viewport showed no horizontal overflow, the CTA returned HTTP 200, and reduced motion kept the animation canvas unchanged. |
+| High | Market Context counted indicators as positive, negative or neutral and could label a local recovery “mixed” or an established trend without broader equilibrium confirmation. | Added a pure market-intelligence model with short/medium/long trend, equilibrium, momentum acceleration, DMI, relative volume, volatility percentile, liquidity, swing structure, Ichimoku Chikou/future cloud, divergence, conditional scenarios and multi-timeframe alignment. | Recovery fixtures classify “Developing recovery”; unavailable values remain null. A live browser run rendered 10 dimensions, five timeframes, and verified Kraken order-book liquidity without desktop or mobile overflow. |
 
 ## Files changed
 
@@ -50,6 +51,9 @@ corrected. The complete repository verification command passes.
   search, and automatic source selection.
 - `index.html` — cinematic living-logo landing, evidence-led capability
   sections, dual themes, reduced-motion handling, and mobile layout.
+- `web/intelligence.js` — pure evidence-synthesis model, closed-candle
+  separation, regime classification, equilibrium levels, and scenario logic.
+- `web/indicators.js` — +DI/-DI and undisplaced future Ichimoku spans.
 
 Generated `dist/` and `worker/index.js` were rebuilt by the verification
 command and remain deployment artifacts rather than manually maintained source.
@@ -70,6 +74,8 @@ command and remain deployment artifacts rather than manually maintained source.
 - Production build and artifact validation passed.
 - Landing-page checks passed at desktop and 390 px mobile widths in dark and
   light modes; the Canvas remained static under reduced-motion preference.
+- Intelligence tests passed for developing recovery, closed-candle exclusion,
+  insufficient history, future cloud evidence and directional indicators.
 
 The local Worker was also started on port 4173 and the workstation successfully
 loaded verified Kraken candles in a browser session.

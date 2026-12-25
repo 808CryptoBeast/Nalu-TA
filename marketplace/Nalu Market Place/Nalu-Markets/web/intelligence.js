@@ -1,91 +1,128 @@
-/* Evidence synthesis; returns null rather than inventing unavailable values. */
+/* Closed-candle evidence synthesis. Missing values remain null throughout. */
 const MarketIntelligence=(()=>{
- const finite=Number.isFinite,mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
- const slope=(a,n=5)=>{if(!Array.isArray(a))return null;let v=a.slice(-n).filter(finite);if(v.length<3)return null;let m=mean(v);return (v.at(-1)-v[0])/Math.max(1,v.length-1)/(Math.abs(m)||1)*100};
- const percentile=(a,v)=>{let x=a.filter(finite).sort((a,b)=>a-b);if(!x.length||!finite(v))return null;let below=x.filter(n=>n<v).length;return 100*below/x.length};
+ const finite=Number.isFinite,mean=a=>{a=a.filter(finite);return a.length?a.reduce((s,v)=>s+v,0)/a.length:null};
+ const fmt=(v,d=2,suffix='')=>finite(v)?v.toFixed(d)+suffix:'unavailable';
+ const safeAt=(a,i)=>Array.isArray(a)&&finite(a[i])?a[i]:null;
  const distance=(price,ref)=>finite(price)&&finite(ref)&&ref!==0?100*(price/ref-1):null;
- const trendState=score=>score>0.5?'Upward':score<-.5?'Downward':'Neutral';
+ const slope=(a,n=5)=>{if(!Array.isArray(a))return null;let v=a.slice(-n).filter(finite);if(v.length<3)return null;let m=mean(v);return (v.at(-1)-v[0])/Math.max(1,v.length-1)/(Math.abs(m)||1)*100};
+ const percentile=(a,v)=>{let x=Array.isArray(a)?a.filter(finite).sort((a,b)=>a-b):[];if(!x.length||!finite(v))return null;return 100*x.filter(n=>n<v).length/x.length};
+ const quantile=(a,q)=>{let x=a.filter(finite).sort((a,b)=>a-b);if(!x.length)return null;return x[Math.min(x.length-1,Math.floor((x.length-1)*q))]};
  function swings(rows,window=3){
-  let highs=[],lows=[];
-  for(let i=window;i<rows.length-window;i++){
-   let before=rows.slice(i-window,i),after=rows.slice(i+1,i+window+1),b=rows[i];
-   if(before.every(x=>b.h>x.h)&&after.every(x=>b.h>x.h))highs.push({i,t:b.t,p:b.h});
-   if(before.every(x=>b.l<x.l)&&after.every(x=>b.l<x.l))lows.push({i,t:b.t,p:b.l});
+  let highs=[],lows=[];for(let i=window;i<rows.length-window;i++){let before=rows.slice(i-window,i),after=rows.slice(i+1,i+window+1),b=rows[i];if(before.every(x=>b.h>x.h)&&after.every(x=>b.h>x.h))highs.push({i,t:b.t,p:b.h});if(before.every(x=>b.l<x.l)&&after.every(x=>b.l<x.l))lows.push({i,t:b.t,p:b.l})}
+  let hp=highs.at(-2),hl=highs.at(-1),lp=lows.at(-2),ll=lows.at(-1),state=hl&&hp&&ll&&lp?(hl.p>hp.p&&ll.p>lp.p?'Higher highs and lows':hl.p<hp.p&&ll.p<lp.p?'Lower highs and lows':'Sequence unsettled'):'Insufficient confirmed pivots';
+  return {state,lastHigh:hl?.p??null,lastLow:ll?.p??null,highs,lows};
+ }
+ function realizedVol(rows,n=20,periods=365){
+  let closes=rows.slice(-n-1).map(x=>x.c).filter(finite),returns=[];for(let i=1;i<closes.length;i++){if(closes[i]>0&&closes[i-1]>0)returns.push(Math.log(closes[i]/closes[i-1]))}
+  if(returns.length<5)return null;let avg=mean(returns),variance=returns.reduce((s,v)=>s+(v-avg)**2,0)/(returns.length-1);return Math.sqrt(variance)*Math.sqrt(periods)*100;
+ }
+ const stateScore=(value,low=.5)=>!finite(value)||Math.abs(value)<low?0:Math.sign(value);
+ function sampleState(rows,values,i,periods={}){
+  const b=rows[i];if(!b||!finite(b.c))return null;
+  const price=b.c,ema=safeAt(values.ema,i),ema3=safeAt(values.ema3,i),tenkan=safeAt(values.tenkan,i),kijun=safeAt(values.kijun,i),cloudA=safeAt(values.spanA,i),cloudB=safeAt(values.spanB,i),rsi=safeAt(values.rsi,i),hist=safeAt(values.hist,i),priorHist=safeAt(values.hist,i-1),adx=safeAt(values.adx,i),plusDI=safeAt(values.plusDI,i),minusDI=safeAt(values.minusDI,i),atr=safeAt(values.atr,i);
+  const cloudTop=[cloudA,cloudB].every(finite)?Math.max(cloudA,cloudB):null,cloudBottom=[cloudA,cloudB].every(finite)?Math.min(cloudA,cloudB):null,cloud=finite(cloudTop)&&finite(cloudBottom)?price>cloudTop?'above':price<cloudBottom?'below':'inside':null;
+  const atrNorm=finite(atr)&&price>0?100*atr/price:null,rv=realizedVol(rows.slice(0,i+1),20,periods.volPeriods||365);
+  const emaSlope=slope(values.ema?.slice(0,i+1),5),ema3Slope=slope(values.ema3?.slice(0,i+1),5),rsiSlope=slope(values.rsi?.slice(0,i+1),5),macdAcceleration=[hist,priorHist].every(finite)?hist-priorHist:null,adxSlope=slope(values.adx?.slice(0,i+1),5);
+  const direction=[plusDI,minusDI].every(finite)?plusDI-minusDI:null;
+  const short=finite(ema)&&finite(tenkan)&&finite(kijun)?mean([Math.sign(price-ema),Math.sign(price-tenkan),Math.sign(price-kijun),Math.sign(tenkan-kijun)]):null;
+  const medium=finite(ema3)&&finite(kijun)?mean([Math.sign(price-ema3),Math.sign(price-kijun),stateScore(ema3Slope,.01)]):null;
+  const equilibrium=cloud==='above'?1:cloud==='below'?-1:cloud==='inside'?0:null;
+  const momentum=finite(rsi)?(rsi-50)/50:null,momentumAcceleration=finite(macdAcceleration)?Math.sign(macdAcceleration):null;
+  const trendStrength=finite(adx)?Math.min(1,Math.max(0,(adx-15)/25)):null;
+  return {i,t:b.t,price,ema,ema3,tenkan,kijun,cloudTop,cloudBottom,cloud,atr,atrNorm,rv,emaSlope,ema3Slope,rsi,rsiSlope,hist,macdAcceleration,adx,adxSlope,plusDI,minusDI,direction,short,medium,equilibrium,momentum,momentumAcceleration,trendStrength};
+ }
+ function classify(s,volPercentile,volDuration,rvol,volSpread=1){
+  if(!s)return {name:'Insufficient evidence',tone:'muted',detail:'Required inputs are unavailable.'};
+  let bearishStructure=s.equilibrium<0||s.medium<0,bullishStructure=s.equilibrium>0&&s.medium>0;
+  if(![s.short,s.medium,s.equilibrium,s.momentum,s.adx].every(finite))return {name:'Developing structure',tone:'muted',detail:'One or more trend, cloud, momentum or strength inputs are still warming up.'};
+  if(finite(volPercentile)&&volSpread>1e-9&&volPercentile<=15&&volDuration>=5)return {name:'Volatility compression',tone:'muted',detail:'Normalized ATR is in the lowest 15% of the loaded history for '+volDuration+' closed candles; direction remains unresolved.'};
+  if(finite(volPercentile)&&volSpread>1e-9&&volPercentile>=90)return {name:'Volatility expansion',tone:'muted',detail:'Normalized ATR is in the highest 10% of the loaded history; range expansion may be directional or disorderly.'};
+  if(bearishStructure&&s.price>s.ema&&s.price>s.tenkan&&s.price>s.kijun&&s.momentum>0)return {name:'Early recovery',tone:'positive',detail:'Local price and momentum have improved beneath a still-bearish medium/long equilibrium structure.'};
+  if(bearishStructure&&s.price>s.kijun&&s.momentum>=0&&s.medium>-.5)return {name:'Equilibrium recovery',tone:'positive',detail:'Price is rebuilding acceptance around Kijun, but broader cloud/medium evidence remains adverse.'};
+  if(bullishStructure&&s.short>.25&&s.direction>0&&s.trendStrength>.25&&rvol>=.8)return {name:'Confirmed uptrend',tone:'positive',detail:'Short/medium structure, cloud, direction and trend strength align with adequate participation.'};
+  if(s.equilibrium<0&&s.short<-.25&&s.direction<0&&s.trendStrength>.25&&rvol>=.8)return {name:'Confirmed downtrend',tone:'negative',detail:'Short/medium structure, cloud, direction and trend strength align with adequate participation.'};
+  if(s.equilibrium>0&&s.momentum<0&&s.short<=0)return {name:'Bullish correction',tone:'muted',detail:'Long equilibrium remains constructive while short-term momentum and trend references have weakened.'};
+  if(s.equilibrium<0&&s.momentum>0&&s.short>0)return {name:'Bearish correction',tone:'muted',detail:'Long equilibrium remains adverse while a short-term corrective advance is underway.'};
+  if(finite(s.adxSlope)&&s.adxSlope<-.8&&s.trendStrength>.1)return {name:'Trend transition',tone:'muted',detail:'Directional strength is fading; existing trend evidence is losing persistence.'};
+  if(finite(s.short)&&Math.abs(s.short)<.2&&finite(s.adx)&&s.adx<20)return {name:'Consolidation',tone:'muted',detail:'Trend references are mixed and directional strength is weak.'};
+  return {name:'Conflicting evidence',tone:'muted',detail:'The dimensions do not support a single directional conclusion; scenarios below describe the competing evidence.'};
+ }
+ function volatilityState(at,history){
+  let normalized=history.map(x=>x.atrNorm).filter(finite),current=at.atrNorm,pct=percentile(normalized,current),duration=0;
+  for(let i=history.length-1;i>=0&&finite(history[i].atrNorm)&&pct!==null&&percentile(normalized,history[i].atrNorm)<=15;i--)duration++;
+  let p20=quantile(normalized,.2),p80=quantile(normalized,.8);return {pct,duration,median:quantile(normalized,.5),p20,p80,spread:finite(p20)&&finite(p80)?p80-p20:null};
+ }
+ function fingerprint(rows,history,current){
+  if(!current||history.length<80)return {available:false,count:0,reason:'At least 80 closed historical observations are needed.'};
+  let candidates=[];
+  for(let i=55;i<history.length-20;i++){
+   let h=history[i];if(!h||h.cloud!==current.cloud||Math.sign(h.short||0)!==Math.sign(current.short||0))continue;
+   let dist=0,n=0;for(const [a,b,scale] of [[h.atrNorm,current.atrNorm,10],[h.momentum,current.momentum,1],[h.direction,current.direction,40],[h.rsiSlope,current.rsiSlope,2]])if(finite(a)&&finite(b)){dist+=Math.abs(a-b)/scale;n++}
+   if(n<3||dist/n>0.6)continue;
+   const entry=rows[h.i].c,out5=rows[h.i+5]?.c,out20=rows[h.i+20]?.c,window=rows.slice(h.i+1,h.i+21);if(!finite(entry)||!finite(out20)||!window.length)continue;
+   let low=Math.min(...window.map(x=>x.l)),outcome=100*(out20/entry-1),drawdown=100*(low/entry-1),peak=Math.max(...window.map(x=>x.h));
+   candidates.push({i:h.i,similarity:Math.max(0,1-dist/n),horizon20:outcome,positive:outcome>0,drawdown,recovery:window.findIndex(x=>x.c>=entry)+1});
   }
-  let hp=highs.at(-2),hl=highs.at(-1),lp=lows.at(-2),ll=lows.at(-1);
-  const state=hl&&hp&&ll&&lp?(hl.p>hp.p&&ll.p>lp.p?'Higher highs and lows':hl.p<hp.p&&ll.p<lp.p?'Lower highs and lows':'Sequence unsettled'):'Insufficient confirmed pivots';
-  return {state,lastHigh:hl?.p??null,lastLow:ll?.p??null};
+  candidates.sort((a,b)=>b.similarity-a.similarity);candidates=candidates.slice(0,30);let returns=candidates.map(x=>x.horizon20),drawdowns=candidates.map(x=>x.drawdown),recoveries=candidates.filter(x=>x.recovery>0).map(x=>x.recovery);
+  return candidates.length?{available:true,count:candidates.length,positive:100*candidates.filter(x=>x.positive).length/candidates.length,median:quantile(returns,.5),low:quantile(returns,.25),high:quantile(returns,.75),drawdown:quantile(drawdowns,.5),recoveryMedian:quantile(recoveries,.5),sampleDates:candidates.slice(0,5).map(x=>rows[x.i].t)}:{available:false,count:0,reason:'No sufficiently similar verified conditions were found.'};
+ }
+ function timeline(rows,values,history){
+  let transitions=[],last=null;for(let i=Math.max(55,history.length-180);i<history.length;i++){let h=history[i];if(!h)continue;let normalized=history.slice(Math.max(0,i-100),i+1).map(x=>x.atrNorm).filter(finite),pct=percentile(normalized,h.atrNorm),regime=classify(h,pct,0,null);if(regime.name!==last){transitions.push({t:rows[h.i].t,name:regime.name,tone:regime.tone,evidence:finite(h.adx)?'ADX '+fmt(h.adx,1)+' · RSI '+fmt(h.rsi,1)+' · '+(h.cloud||'cloud unavailable')+' cloud':'Evidence warming'});last=regime.name}}
+  return transitions.slice(-20);
+ }
+ function momentumDescription(s){
+  if(!finite(s.rsi)||!finite(s.rsiSlope))return 'Unavailable';
+  let side=s.rsi>=55?'Bullish':s.rsi<=45?'Bearish':'Balanced',change=Math.abs(s.rsiSlope)<.05?'stable':s.rsiSlope>0?'accelerating':'decelerating';
+  return side+' '+change;
  }
  function analyze(rows,values,periods={},meta={}){
-  if(!Array.isArray(rows)||rows.length<1)return {available:false,regime:{name:'Insufficient evidence',tone:'muted',detail:'No closed candles are available.'},dimensions:[],levels:[],scenarios:[],evidence:[],meta};
-  const i=rows.length-1,b=rows[i],price=b.c,previous=rows[i-1]?.c;
-  const emaSlope=slope(values.ema),mediumSlope=slope(values.ema3),rsiSlope=slope(calcSafe(values.rsi),5),macdSlope=slope(values.macd),atrSlope=slope(values.atr),volumeWindow=rows.slice(-21,-1).map(x=>x.v).filter(finite),volumeMean=mean(volumeWindow),rvol=volumeWindow.length&&finite(volumeMean)&&volumeMean>0?b.v/volumeMean:null;
-  const ema=values.ema[i],ema2=values.ema2?.[i],ema3=values.ema3?.[i],tenkan=values.tenkan[i],kijun=values.kijun[i],cloudA=values.spanA[i],cloudB=values.spanB[i],futureA=values.spanAraw?.[i],futureB=values.spanBraw?.[i],adx=values.adx[i],plusDI=values.plusDI?.[i],minusDI=values.minusDI?.[i],rsi=values.rsi?.[i],mfi=values.mfi?.[i],atr=values.atr?.[i];
-  const cloudTop=[cloudA,cloudB].every(finite)?Math.max(cloudA,cloudB):null,cloudBottom=[cloudA,cloudB].every(finite)?Math.min(cloudA,cloudB):null,cloudPosition=finite(price)&&finite(cloudTop)&&finite(cloudBottom)?price>cloudTop?'above':price<cloudBottom?'below':'inside':null;
-  const futurePolarity=[futureA,futureB].every(finite)?futureA>futureB?'bullish':futureA<futureB?'bearish':'flat':null,chikou=rows[i-26]?.c,derivedChikou=finite(chikou)?price>chikou?'above':price<chikou?'below':'at':null;
-  const roc=values.roc?.[i],macd=values.macd?.[i],hist=values.hist?.[i],priorHist=values.hist?.[i-1],acceleration=[hist,priorHist].every(finite)?hist-priorHist:null,comparison=rows[i-8],priorMomentum=values.rsi?.[i-8],divergence=comparison&&finite(priorMomentum)&&finite(rsi)?price>comparison.c&&rsi<priorMomentum?'Bearish divergence':price<comparison.c&&rsi>priorMomentum?'Bullish divergence':'None detected':null;
-  const atrSamples=values.atr?.slice(-100).filter(finite)||[],atrPercentile=percentile(atrSamples,atr),rangePct=finite(atr)&&price?100*atr/price:null,obvSlope=slope(values.obv,8),adxSlope=slope(values.adx,5),swing=swings(rows);
-  const short=finite(ema)&&finite(tenkan)&&finite(kijun)?((Math.sign(price-ema)+Math.sign(price-tenkan)+Math.sign(price-kijun)+Math.sign(tenkan-kijun))/4):null;
-  const medium=finite(ema3)&&finite(kijun)?((Math.sign(price-ema3)+Math.sign(price-kijun)+Math.sign(ema3-kijun))/3):null;
-  const long=cloudPosition?(cloudPosition==='above'?1:cloudPosition==='below'?-1:0):null;
-  const direction=finite(plusDI)&&finite(minusDI)?plusDI-minusDI:null;
-  const aligned=[short,medium,long].filter(finite),alignment=aligned.length?mean(aligned):null;
-  let regime={name:'Consolidation / transition',tone:'muted',detail:'Evidence does not establish a persistent directional regime.'};
-  if(rows.length<55||![ema,kijun,cloudA,cloudB,adx,rsi].every(finite))regime={name:'Developing structure',tone:'muted',detail:'At least 55 closed candles are needed for complete trend, cloud, momentum and strength inputs.'};
-  else if(finite(atrPercentile)&&atrPercentile<15)regime={name:'Volatility compression',tone:'muted',detail:'ATR is below its 15th historical percentile; expansion pressure may be building, but direction is unresolved.'};
-  else if(finite(atrPercentile)&&atrPercentile>90)regime={name:'Volatility expansion',tone:'neutral',detail:'ATR is above its 90th historical percentile; larger ranges increase false-break and timing risk.'};
-  else if(finite(rsi)&&(rsi>=78&&divergence==='Bearish divergence'||rsi<=22&&divergence==='Bullish divergence'))regime={name:'Potential momentum exhaustion',tone:'neutral',detail:'Momentum is at an extreme while its direction diverges from the eight-bar price move. Confirmation still requires structure and participation.'};
-  else if(cloudPosition==='below'&&price>ema&&price>tenkan&&price>kijun&&medium>0&&rsi>=50)regime={name:'Developing recovery',tone:'positive',detail:'Local trend and momentum have improved, but price remains below the broader bearish equilibrium cloud. This is a possible recovery, not an established uptrend.'};
-  else if(cloudPosition==='above'&&short>0&&medium>0&&adx>=25&&direction>0)regime={name:'Confirmed uptrend',tone:'positive',detail:'Price, short/medium trend references, bullish equilibrium and directional strength align above the cloud.'};
-  else if(cloudPosition==='below'&&short<0&&medium<0&&adx>=25&&direction<0)regime={name:'Confirmed downtrend',tone:'negative',detail:'Price, short/medium trend references, bearish equilibrium and directional strength align below the cloud.'};
-  else if(cloudPosition==='above'&&!(price>ema&&rsi>=50))regime={name:'Corrective movement',tone:'neutral',detail:'Price remains above equilibrium, but short-term momentum or trend acceptance has weakened.'};
-  else if(cloudPosition==='below'&&!(price<ema&&rsi<=50))regime={name:'Developing recovery',tone:'positive',detail:'Evidence is improving beneath the cloud, but the wider equilibrium remains bearish.'};
-  else if(finite(slope(values.ema,8))&&Math.abs(slope(values.ema,8))<.04&&finite(adx)&&adx<20)regime={name:'Consolidation',tone:'muted',detail:'Short-trend slope and directional strength are weak; range behavior is dominant.'};
-  else if(finite(adx)&&adx>=25&&finite(adxSlope)&&adxSlope<-.8)regime={name:'Potential trend transition',tone:'neutral',detail:'Trend strength is established but fading; the next structural change requires confirmation.'};
-  const labels=[
-   ['Short trend',trendState(short),short,finite(emaSlope)?'EMA 19 slope '+emaSlope.toFixed(2)+'%/bar':'Waiting for EMA slope'],
-   ['Medium trend',trendState(medium),medium,finite(ema3)&&finite(price)?'Price '+distance(price,ema3).toFixed(2)+'% from EMA '+(periods.EMA3||11):'Insufficient medium history'],
-   ['Long equilibrium',cloudPosition==='above'?'Above cloud':cloudPosition==='below'?'Below cloud':cloudPosition==='inside'?'Inside cloud':'Unavailable',long,cloudPosition?futurePolarity?'Future cloud '+futurePolarity:'Future cloud warming':'Cloud warming up'],
-   ['Momentum',finite(rsi)?rsi>=55?'Positive':rsi<=45?'Negative':'Balanced':'Unavailable',finite(rsi)?(rsi-50)/50:null,finite(rsiSlope)?'RSI slope '+rsiSlope.toFixed(2)+'%/bar':'Momentum slope unavailable'],
-   ['Momentum acceleration',finite(acceleration)?acceleration>0?'Increasing':acceleration<0?'Decreasing':'Stable':'Unavailable',finite(acceleration)?Math.sign(acceleration):null,finite(hist)?'MACD histogram '+hist.toFixed(4)+(divergence&&divergence!=='None detected'?' · '+divergence:''):'MACD warming'],
-   ['Trend strength',finite(adx)?adx>=25?'Established':'Weak':'Unavailable',finite(adx)?Math.min(1,adx/40):null,finite(direction)?(direction>0?'+DI leads':'-DI leads')+' · ADX '+adx.toFixed(1):'Directional components warming'],
-   ['Participation',finite(rvol)?rvol>=1.2?'Expanding':rvol<=.8?'Contracting':'Normal':'Unavailable',finite(rvol)?rvol-1:null,finite(rvol)?'Relative volume '+rvol.toFixed(2)+'×':'Prior volume unavailable'],
-   ['Volatility',finite(atrPercentile)?atrPercentile<15?'Compressed':atrPercentile>85?'Elevated':'Normal':'Unavailable',finite(atrPercentile)?(atrPercentile-50)/50:null,finite(rangePct)?'ATR '+rangePct.toFixed(2)+'% of price':'ATR warming'],
-   ['Structure',swing.state,swing.state.includes('Higher')?1:swing.state.includes('Lower')?-1:0,swing.lastHigh?'Last high '+swing.lastHigh.toFixed(6)+' · low '+swing.lastLow.toFixed(6):'Needs confirmed swing pairs']
-  ];
-  const dimensions=labels.map(([name,state,value,detail])=>({name,state,value:finite(value)?Math.max(-1,Math.min(1,value)):null,detail}));
-  const levelItems=[['EMA '+(periods.EMA||19),ema,'trend'],['Tenkan 9',tenkan,'equilibrium'],['Kijun 26',kijun,'equilibrium'],['Cloud ceiling',cloudTop,'equilibrium'],['Cloud floor',cloudBottom,'equilibrium'],['Future cloud A',futureA,'future'],['Future cloud B',futureB,'future'],['Last swing high',swing.lastHigh,'structure'],['Last swing low',swing.lastLow,'structure']].filter(([,v])=>finite(v)).map(([name,value,type])=>({name,value,type,distance:distance(price,value),referenceDeviation:price?100*(value-price)/price:null}));
+  if(!Array.isArray(rows)||!rows.length)return {available:false,regime:{name:'Insufficient evidence',tone:'muted',detail:'No closed candles are available.'},dimensions:[],levels:[],scenarios:[],evidence:[],fingerprint:{available:false,count:0},timeline:[],meta};
+  const annual=({'1h':365*24,'4h':365*6,'1d':365,'1w':52,'1M':12,'1Y':1}[meta.timeframe]||365),history=[];
+  for(let i=0;i<rows.length;i++)history.push(sampleState(rows,{...values,rsi:values.rsi||[]},i,{...periods,volPeriods:annual}));
+  const i=rows.length-1,current=history[i],volSamples=history.slice(-252).filter(Boolean),vol=volatilityState(current,volSamples),volumeWindow=rows.slice(-21,-1).map(x=>x.v).filter(finite),volumeMean=mean(volumeWindow),rvol=volumeWindow.length>=5&&finite(volumeMean)&&volumeMean>0?rows[i].v/volumeMean:null,swing=swings(rows),regime=rows.length<55?{name:'Developing structure',tone:'muted',detail:'At least 55 closed candles are required for cloud, trend, momentum and strength synthesis.'}:classify(current,vol.pct,vol.duration,rvol,vol.spread),fp=fingerprint(rows,history,current);
+  const cloudPolarity=finite(current.ema3)&&finite(current.kijun)?current.ema3>current.kijun?'constructive':'adverse':'unavailable';
+  const directionReady=[current.plusDI,current.minusDI].every(finite);
+  const dims=[
+   ['Direction',current.short>.2?'Upward':current.short<-.2?'Downward':'Unresolved',finite(current.short)&&finite(current.medium)?current.short*.5+current.medium*.5:null,'Price versus EMA19, Tenkan and Kijun; medium term includes EMA50 slope.'],
+   ['Structure',swing.state,swing.state.includes('Higher')?1:swing.state.includes('Lower')?-1:0,'Confirmed pivot sequence; unconfirmed market extremes are excluded.'],
+   ['Equilibrium',current.cloud,current.equilibrium,'Cloud is '+(current.cloud||'unavailable')+'; EMA50 is '+cloudPolarity+' relative to Kijun'],
+   ['Momentum',momentumDescription(current),current.momentum,momentumDescription(current)+' · RSI '+fmt(current.rsi,1)],
+   ['Acceleration',finite(current.macdAcceleration)?current.macdAcceleration>0?'Improving':current.macdAcceleration<0?'Weakening':'Stable':'Unavailable',current.macdAcceleration?Math.sign(current.macdAcceleration):null,finite(current.macdAcceleration)?'MACD histogram change '+fmt(current.macdAcceleration,4):'MACD histogram warming'],
+   ['Trend strength',finite(current.adx)?current.adx>=30?'Strong':current.adx>=20?'Moderate':'Weak':'Unavailable',current.trendStrength,finite(current.adx)&&directionReady?'ADX '+fmt(current.adx,1)+'; '+(current.direction>0?'+DI':'-DI')+' leads by '+fmt(Math.abs(current.direction),1):'Directional components unavailable'],
+   ['Participation',finite(rvol)?rvol>=1.2?'Expanding':rvol<=.8?'Contracting':'Normal':'Unavailable',finite(rvol)?Math.max(-1,Math.min(1,rvol-1)):null,finite(rvol)?'Relative volume '+fmt(rvol,2,'×'):'Fewer than five prior closed-volume samples'],
+   ['Volatility',finite(vol.pct)?vol.pct<=15?'Compressed':vol.pct>=85?'Elevated':'Normal':'Unavailable',(finite(vol.pct)?(vol.pct-50)/50:null),'ATR '+fmt(current.atrNorm,2,'%')+' of price · percentile '+fmt(vol.pct,0)+' · compression '+vol.duration+' bars'],
+   ['Realized volatility',finite(current.rv)?'Measured':'Unavailable',finite(current.rv)?(current.rv/(vol.median||current.atrNorm||1)-1):null,'20-bar annualized log-return volatility '+fmt(current.rv,1,'%')]
+  ].map(([name,state,value,detail])=>({name,state,value:finite(value)?Math.max(-1,Math.min(1,value)):null,detail}));
+  const futureA=safeAt(values.spanAraw,i),futureB=safeAt(values.spanBraw,i),chikou=rows[i-26]?.c;
+  const levels=[['EMA 19',current.ema,'trend'],['Tenkan 9',current.tenkan,'equilibrium'],['Kijun 26',current.kijun,'equilibrium'],['Cloud ceiling',current.cloudTop,'equilibrium'],['Cloud floor',current.cloudBottom,'equilibrium'],['Last swing high',swing.lastHigh,'structure'],['Last swing low',swing.lastLow,'structure']].filter(([,v])=>finite(v)).map(([name,value,type])=>({name,value,type,atrDistance:finite(current.atr)&&current.atr>0?(current.price-value)/current.atr:null,priceChange:distance(current.price,value),referenceDeviation:finite(current.price)&&current.price?100*(value-current.price)/current.price:null,projected:false})).sort((a,b)=>Math.abs(a.atrDistance)-Math.abs(b.atrDistance));
+  const projected=[['Future cloud A',futureA,'future'],['Future cloud B',futureB,'future']].filter(([,v])=>finite(v)).map(([name,value,type])=>({name,value,type,atrDistance:finite(current.atr)&&current.atr>0?(value-current.price)/current.atr:null,projected:true}));
   const scenarios=[];
-  if(finite(cloudBottom)&&finite(cloudTop)){
-   scenarios.push({name:'Strengthen',text:cloudPosition==='below'?'Closed candles above '+cloudBottom.toFixed(6)+', with improving slope and expanding participation, would strengthen the recovery thesis.':'Sustained closes beyond '+cloudTop.toFixed(6)+' with ADX rising would strengthen directional acceptance.',invalidates:'A return below '+cloudBottom.toFixed(6)+' weakens this path.'});
-   scenarios.push({name:'Weaken',text:cloudPosition==='below'?'Failure to hold '+ema.toFixed(6)+' alongside a falling RSI or -DI expansion would keep the broader bearish equilibrium dominant.':'A move inside the cloud with momentum deceleration would reduce trend confirmation.',invalidates:regime.name.includes('uptrend')?'A close below the cloud floor invalidates the confirmed-uptrend interpretation.':'A new lower close with adverse directional strength changes the evidence.'});
-  }
-  scenarios.push({name:'Volatility path',text:finite(atrPercentile)&&atrPercentile<15?'Compression can resolve either direction; require a close beyond structure with range expansion before assigning direction.':'Rising ATR without structural acceptance can signal churn. Compare expansion with price location and participation.',invalidates:'Do not treat volatility expansion alone as directional evidence.'});
+  if(finite(current.price)&&finite(current.cloudBottom)&&current.price>current.cloudBottom){scenarios.push({name:'Continuation test',tone:current.cloud==='above'?'positive':'muted',text:'Continuation strengthens only if closed candles remain above '+fmt(current.cloudBottom,6)+' with ADX and participation not deteriorating.',invalidates:'A closed acceptance below '+fmt(current.cloudBottom,6)+' contradicts this continuation path.'})}
+  else if(finite(current.cloudBottom)){scenarios.push({name:'Equilibrium recovery',tone:'muted',text:'Current price is below the cloud floor '+fmt(current.cloudBottom,6)+'. Recovery begins only if a closed candle reclaims it and momentum/participation improve.',invalidates:'A rejection below '+fmt(current.cloudBottom,6)+' keeps the current recovery path unconfirmed.'})}
+  if(current.cloud==='below'&&current.short>0)scenarios.push({name:'Early recovery',tone:'positive',text:'Local trend references improved while the broader cloud remains bearish. Follow-through requires cloud-floored acceptance, stronger ADX and source-confirmed participation.',invalidates:'A close back below '+fmt(current.ema,6)+' with falling momentum invalidates the local recovery.'});
+  if(finite(current.rsi)&&current.rsiSlope!==null&&Math.sign(current.rsiSlope)!==Math.sign(current.momentum))scenarios.push({name:'Momentum deceleration',tone:'muted',text:(current.momentum<0?'Bearish momentum is becoming less adverse.':'Bullish momentum is losing momentum.')+' This is a rate-of-change observation, not a reversal signal.',invalidates:'Fresh momentum acceleration or structural acceptance is required before calling a reversal.'});
+  if(finite(current.atr)&&finite(vol.p80))scenarios.push({name:'Volatility transition',tone:'muted',text:'Normalized ATR '+fmt(vol.pct,0)+'th percentile. Expansion beyond '+fmt(vol.p80,2,'%')+' requires price-level and participation confirmation to classify direction.',invalidates:'Range expansion without structural acceptance remains volatility, not direction.'});
+  const fpText=fp.available?'Median 20-bar outcome '+fmt(fp.median,2,'%')+'; middle 50% '+fmt(fp.low,2,'%')+' to '+fmt(fp.high,2,'%')+'; '+fmt(fp.positive,0,'%')+' positive; median drawdown '+fmt(fp.drawdown,2,'%')+'. Sample '+fp.count:fp.reason;
   const evidence=[
-   ['Trend','EMA 19 '+(finite(distance(price,ema))?distance(price,ema).toFixed(2)+'% from reference':'unavailable')+'; slope '+(finite(emaSlope)?emaSlope.toFixed(2)+'%/bar':'unavailable')],
-   ['Equilibrium','Price '+(cloudPosition||'unavailable')+' the displaced cloud; Tenkan is '+(finite(tenkan)&&finite(kijun)?tenkan>kijun?'above':'below':'unavailable')+' Kijun'],
-   ['Momentum','RSI '+(finite(rsi)?rsi.toFixed(1):'unavailable')+'; ROC '+(finite(roc)?roc.toFixed(2)+'%':'unavailable')+'; MACD acceleration '+(finite(acceleration)?acceleration.toFixed(4):'unavailable')],
-   ['Direction','ADX '+(finite(adx)?adx.toFixed(1):'unavailable')+'; +DI '+(finite(plusDI)?plusDI.toFixed(1):'unavailable')+'; -DI '+(finite(minusDI)?minusDI.toFixed(1):'unavailable')],
-   ['Participation','Relative volume '+(finite(rvol)?rvol.toFixed(2)+'×':'unavailable')+'; OBV slope '+(finite(obvSlope)?obvSlope.toFixed(3)+'%':'unavailable')],
-   ['Ichimoku','Chikou is '+(derivedChikou||'unavailable')+' price from 26 bars ago; future cloud is '+(futurePolarity||'unavailable')],
-   ['Structure',swing.state+'; historical ATR percentile '+(finite(atrPercentile)?atrPercentile.toFixed(0)+'th':'unavailable')]
+   ['Facts','Price '+fmt(current.price,6)+' · '+fmt(current.atrNorm,2,'%')+' ATR · RSI '+fmt(current.rsi,1)+' · ADX '+fmt(current.adx,1)+'.'],
+   ['Direction','+DI '+fmt(current.plusDI,1)+'; -DI '+fmt(current.minusDI,1)+'; EMA19 slope '+fmt(current.emaSlope,3,'%/bar')+'.'],
+   ['Equilibrium','Price is '+(current.cloud||'unavailable')+' the displaced cloud; Tenkan is '+(finite(current.tenkan)&&finite(current.kijun)?current.tenkan>current.kijun?'above':'below':'unavailable')+' Kijun.'],
+   ['Chikou & future cloud','Chikou compares current price with '+fmt(chikou,6)+' from 26 bars ago; future spans A/B are '+fmt(futureA,6)+' / '+fmt(futureB,6)+'.'],
+   ['Historical fingerprint',fpText+' Historical similarity is descriptive, not predictive certainty.'],
+   ['Data','Closed candles '+rows.length+' · coverage '+new Date(rows[0].t).toISOString().slice(0,10)+' to '+new Date(rows.at(-1).t).toISOString().slice(0,10)+'.']
   ].map(([name,text])=>({name,text}));
-  return {available:true,regime,dimensions,levels:levelItems.sort((a,b)=>b.value-a.value),scenarios,  evidence,metrics:{price,emaSlope,rsiSlope,macdSlope,atrPercentile,rvol,alignment,chikou,futureA,futureB,divergence},meta:{...meta,closedAt:b.t,closedCandles:rows.length}};
+  return {available:true,regime,dimensions:dims,levels,projectedLevels:projected,scenarios,evidence,fingerprint:fp,timeline:timeline(rows,values,history),volatility:vol,metrics:{current,rvol},meta:{...meta,closedAt:rows[i].t,closedCandles:rows.length}};
  }
- function closedRows(rows,tf,intervals,now=Date.now()){
-  if(!rows?.length)return [];
-  const ms=intervals?.[tf]*60000;
-  return rows.filter(b=>finite(b.t)&&finite(b.c)&&(!ms?b.t<now:b.t+ms<=now));
- }
+ function closedRows(rows,tf,intervals,now=Date.now()){if(!Array.isArray(rows))return [];let ms=intervals?.[tf]*60000;return rows.filter(b=>finite(b?.t)&&finite(b?.c)&&(!ms?b.t<now:b.t+ms<=now))}
  function definitions(){
   return [
-   {name:'Normalized trend distance',text:'100 × (price − reference) ÷ reference. This is percentage deviation from the selected reference.'},
-   {name:'Relative volume',text:'Latest closed candle volume ÷ mean volume of the prior 20 closed candles.'},
-   {name:'ADX and DMI',text:'Wilder smoothing of directional movement and true range. ADX measures strength; +DI and -DI indicate direction.'},
-   {name:'Ichimoku displacement',text:'Current cloud uses 26-period displaced source values. Future spans use the latest raw Tenkan/Kijun and 52-period midpoint without claiming look-ahead.'},
-   {name:'Historical percentile',text:'Percent rank against the available loaded closed-candle sample, not a complete-market distribution.'}
+   {name:'Normalized ATR','text':'ATR(14) ÷ closing price × 100. Percentiles compare normalized ATR, avoiding direct comparisons across different price regimes.'},
+   {name:'Realized volatility','text':'Population-style sample standard deviation of the last 20 log returns, annualized using the selected timeframe frequency.'},
+   {name:'Trend and momentum','text':'Trend uses only sign/alignment of price references; momentum uses RSI distance from 50. Acceleration is the current minus previous MACD histogram.'},
+   {name:'ADX / DMI','text':'Wilder-smoothed +DI, -DI and ADX. Strength is normalized continuously as max(0, min(1, (ADX − 15) / 25)); labels at 20 and 30 are descriptive bands, not trade thresholds.'},
+   {name:'Equilibrium distances','text':'Price change from reference = (price/reference − 1) × 100. ATR distance = (reference/price difference) ÷ ATR. Future cloud values are projected and not current support.'},
+   {name:'Historical fingerprint','text':'Matches require the same cloud state and comparable momentum, normalized volatility and directional pressure. Outcomes describe only the verified loaded history.'}
   ];
  }
- const calcSafe=v=>Array.isArray(v)?v:[];
- return {analyze,closedRows,definitions,slope,percentile,distance,swings};
+ return {analyze,closedRows,definitions,slope,percentile,distance,swings,realizedVol};
 })();

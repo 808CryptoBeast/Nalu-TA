@@ -81,17 +81,11 @@
       font-weight: 750;
     }
     .brand-mark {
-      display: grid;
-      place-items: center;
-      width: 40px;
-      height: 40px;
-      border: 1px solid var(--line);
-      border-radius: 50%;
-      color: var(--cyan-bright);
-      background: var(--panel);
-      box-shadow: 0 0 30px rgba(78, 224, 207, .12);
-      font-size: 1.65rem;
-      line-height: 1;
+      display: block;
+      width: 58px;
+      height: 58px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 18px rgba(78, 224, 207, .14));
     }
     .brand small {
       display: block;
@@ -385,7 +379,7 @@
 <body>
   <header class="site-header">
     <a class="brand" href="#top" aria-label="Nalu Markets home">
-      <span class="brand-mark" aria-hidden="true">≋</span>
+      <img class="brand-mark" src="nalu-markets-logo.png" alt="">
       <span>NALU MARKETS<small>INDEPENDENT MARKET INTELLIGENCE</small></span>
     </a>
     <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode" aria-pressed="false">
@@ -453,7 +447,7 @@
   <footer class="site-footer">
     <div class="footer-grid">
       <div class="footer-brand">
-        <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">≋</span><span>NALU MARKETS</span></a>
+        <a class="brand" href="#top"><img class="brand-mark" src="nalu-markets-logo.png" alt=""><span>NALU MARKETS</span></a>
         <p>Research tools, not trade execution or financial advice.</p>
       </div>
       <details>

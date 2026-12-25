@@ -291,17 +291,17 @@ const themeOptions=[['christmas','Christmas','#123827','#e5bd69'],['dark','Ocean
 $('themePicks').innerHTML=themeOptions.map(([id,n,b,c,desc])=>'<button type="button" data-theme-pick="'+id+'" aria-pressed="false" style="--swatch:'+b+';--swatch-accent:'+c+'"><i></i><span><b>'+n+'</b>'+(desc?'<small>'+desc+'</small>':'')+'</span></button>').join('');
 for(let i=0;i<27;i++){let a=document.createElement('i');a.style.cssText='--x:'+(i*37%100)+'%;--delay:-'+(i*1.7%16)+'s;--duration:'+(12+i%9)+'s;--size:'+(2+i%4)+'px';$('snow').append(a)}for(let i=0;i<44;i++){let a=document.createElement('i');a.style.setProperty('--bulb',['#fa5f5f','#edca78','#71d8a2','#8ecaff'][i%4]);$('holidayLights').append(a)}
 for(let i=0;i<40;i++)$('motifBand').append(document.createElement('i'));
-// Eight conventional illumination phases, repeated in order from new to waning crescent.
+// A complete lunar cycle: new, waxing, full, waning, and back to new.
 // Orthographic lunar disc: phase illumination is the dot product of surface normal and sun direction.
 function createMoonPhase(phase){
- const c=document.createElement('canvas');c.width=c.height=48;c.className='lunar-phase';const g=c.getContext('2d'),img=g.createImageData(48,48),angle=phase*Math.PI/4,sx=Math.sin(angle),sz=-Math.cos(angle);
+ const c=document.createElement('canvas');c.width=c.height=48;c.className='lunar-phase';const g=c.getContext('2d'),img=g.createImageData(48,48),angle=phase*Math.PI*2/28,sx=Math.sin(angle),sz=-Math.cos(angle);
  for(let y=0;y<48;y++)for(let x=0;x<48;x++){const nx=(x-23.5)/21,ny=(y-23.5)/21,r2=nx*nx+ny*ny;if(r2>1.04)continue;
  const z=Math.sqrt(Math.max(0,1-r2)),alpha=Math.max(0,Math.min(1,(1.025-Math.sqrt(r2))*30)),lit=nx*sx+z*sz;
  const texture=6*Math.sin(x*.52+y*.70)+4*Math.cos(x*.91-y*.40)+3*Math.sin(x*1.77+y*2.03),shade=lit>0?194+38*Math.sqrt(lit)+texture:20+10*z+texture*.25;
  let k=(y*48+x)*4;img.data[k]=Math.max(0,shade+8);img.data[k+1]=Math.max(0,shade+5);img.data[k+2]=Math.max(0,shade-(lit>0?8:-7));img.data[k+3]=Math.round(alpha*255);}
  g.putImageData(img,0,0);g.beginPath();g.arc(23.5,23.5,21,0,Math.PI*2);g.strokeStyle='#8b9da3';g.lineWidth=1.4;g.stroke();return c;
 }
-for(let cycle=0;cycle<14;cycle++){const group=document.createElement('span');group.className='lunar-cycle';for(let phase=0;phase<8;phase++)group.append(createMoonPhase(phase));$('moonBand').append(group);}
+const lunarCycle=document.createElement('span');lunarCycle.className='lunar-cycle';for(let phase=0;phase<=28;phase++)lunarCycle.append(createMoonPhase(phase));$('moonBand').append(lunarCycle);
 // Visual effects live outside the canvas and never receive pointer events.
 for(let i=0;i<16;i++){let a=document.createElement('i');a.style.cssText='--x:'+(i*47%100)+'%;--y:'+(i*31%100)+'%;--delay:-'+(i*1.31%12)+'s;--duration:'+(10+i%7)+'s;--angle:'+(i*41%360)+'deg;--tone:'+(i%3);$('seasonalFX').append(a)}
 const prefsMap={chartBg:'bg',bullColor:'bull',bearColor:'bear',gridColor:'gridColor',chartHeight:'height',defaultBars:'bars',showGrid:'grid',showPrice:'price',showProfile:'profile',showCrosshair:'crosshair',showSnow:'snow',showLights:'lights',showSeasonalMotion:'seasonalMotion',showThemeTrim:'themeTrim'};

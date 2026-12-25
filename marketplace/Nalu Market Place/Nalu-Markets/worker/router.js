@@ -1,5 +1,6 @@
 const allowed = new Set(['XRP','BTC','ETH','SOL','FLR','ADA','AVAX','LINK','DOGE','XLM','LTC','BCH','DOT','ATOM','UNI','AAVE','ALGO','HBAR','NEAR','SUI','APT','ARB','OP','FIL','ETC','TRX','XTZ','INJ','RENDER','PEPE','SHIB','USDC']);
 const symbolPattern=/^[A-Z0-9][A-Z0-9._-]{0,19}$/;
+const canonicalSymbol=s=>({'XBT':'BTC','XDG':'DOGE'}[String(s||'').toUpperCase()]||String(s||'').toUpperCase());
 let marketDirectory=null,marketDirectoryAt=0,marketDirectoryPending=null;
 const aliases = {LTC:['LTCUSD','XLTCZUSD'],BCH:['BCHUSD','XBCHZUSD'],DOT:['DOTUSD','XDOTZUSD'],ATOM:['ATOMUSD','XATOMZUSD'],UNI:['UNIUSD','XUNIZUSD'],AAVE:['AAVEUSD','XAAVEZUSD'],ALGO:['ALGOUSD','XALGOZUSD'],HBAR:['HBARUSD','XHBARZUSD'],NEAR:['NEARUSD','XNEARZUSD'],SUI:['SUIUSD','XSUIZUSD'],APT:['APTUSD','XAPTZUSD'],ARB:['ARBUSD','XARBZUSD'],OP:['OPUSD','XOPZUSD'],FIL:['FILUSD','XFILZUSD'],ETC:['ETCUSD','XETCZUSD'],TRX:['TRXUSD','XTRXZUSD'],XTZ:['XTZUSD','XXTZZUSD'],INJ:['INJUSD','XINJZUSD'],RENDER:['RENDERUSD','XRENDERZUSD'],PEPE:['PEPEUSD','XPEPEZUSD'],SHIB:['SHIBUSD','XSHIBZUSD'],USDC:['USDCUSD','XUSDCZUSD'],BTC:['XXBTZUSD','XBTUSD','BTCUSD'],ETH:['XETHZUSD','ETHUSD'],XRP:['XXRPZUSD','XRPUSD'],SOL:['SOLUSD'],FLR:['FLRUSD'],ADA:['ADAUSD'],AVAX:['AVAXUSD'],LINK:['LINKUSD'],DOGE:['XXDGZUSD','XDGUSD','DOGEUSD'],XLM:['XXLMZUSD','XLMUSD']};
 const intervals = new Set([1,5,15,30,60,240,1440,10080,21600]);
@@ -14,7 +15,7 @@ async function upstream(path, ttl=4000, force=false) {
 async function discoverMarkets(){
  if(marketDirectory&&(!marketDirectory.errors.length?Date.now()-marketDirectoryAt<30*60000:marketDirectory.assets.length>0&&Date.now()-marketDirectoryAt<60000))return marketDirectory;
  if(marketDirectoryPending)return marketDirectoryPending;
- marketDirectoryPending=(async()=>{let assets=new Map(),errors=[],add=(symbol,name,venue,pair,value={})=>{symbol=String(symbol||'').toUpperCase();if(!symbolPattern.test(symbol)||symbol==='USD')return;let a=assets.get(symbol)||{symbol,name:symbol,venues:[],pairs:{}};if(name)a.name=name;a.venues=[...new Set([...a.venues,venue])];a.pairs[venue]={pair,...value};assets.set(symbol,a)};
+ marketDirectoryPending=(async()=>{let assets=new Map(),errors=[],add=(symbol,name,venue,pair,value={})=>{symbol=canonicalSymbol(symbol);if(!symbolPattern.test(symbol)||symbol==='USD')return;let a=assets.get(symbol)||{symbol,name:canonicalSymbol(name||symbol),venues:[],pairs:{}};if(name)a.name=name;a.venues=[...new Set([...a.venues,venue])];a.pairs[venue]={pair,...value};assets.set(symbol,a)};
   let results=await Promise.allSettled([
    upstream('AssetPairs',1800000,true),
    exchangeFetch('https://api.exchange.coinbase.com/products',{headers:{Accept:'application/json','User-Agent':'NaluMarkets/1.0'}},10000).then(r=>r.json()),
@@ -31,10 +32,14 @@ async function discoverMarkets(){
  try{return await marketDirectoryPending}finally{marketDirectoryPending=null}
 }
 async function marketAsset(symbol,venue){
- if(!symbolPattern.test(symbol||''))return null;
+ symbol=canonicalSymbol(symbol);if(!symbolPattern.test(symbol))return null;
  const directory=await discoverMarkets(),asset=directory.assets.find(a=>a.symbol===symbol);
  if(asset&&(!venue||asset.pairs[venue]))return asset;
- return allowed.has(symbol)&&directory.errors.length?{symbol,name:symbol,venues:venue?[venue]:['kraken','coinbase','bitstamp'],pairs:{kraken:{pair:({BTC:'XBT',DOGE:'XDG'}[symbol]||symbol)+'USD'},coinbase:{pair:symbol+'-USD'},bitstamp:{pair:symbol.toLowerCase()+'usd'}}}:null;
+ if(allowed.has(symbol)){
+  if(venue&&venue!=='kraken')return null;
+  return {symbol,name:symbol,venues:['kraken'],pairs:{kraken:{pair:({BTC:'XBT',DOGE:'XDG'}[symbol]||symbol)+'USD'}}};
+ }
+ return null;
 }
 const marketPair=async(symbol,venue='kraken')=>(await marketAsset(symbol,venue))?.pairs[venue]?.pair;
 async function route(request,env){
@@ -60,7 +65,7 @@ async function route(request,env){
   }catch(e){return json({error:'Kraken OHLC unavailable: '+e.message},502)}
  }
  if(path==='/api/tickers'){
-  try{const requested=(u.searchParams.get('symbols')||'').split(',').filter(Boolean).map(s=>s.toUpperCase()),list=[...new Set([...allowed,...requested])],resolved=(await Promise.all(list.map(async symbol=>({symbol,asset:await marketAsset(symbol,'kraken')})))).filter(x=>x.asset),result=new Map(),receivedAt=Date.now();await Promise.all(Array.from({length:Math.ceil(resolved.length/5)},async(_,i)=>{const group=resolved.slice(i*5,i*5+5),pairs=group.map(x=>x.asset.pairs.kraken.pair);try{let values=(await upstream('Ticker?pair='+pairs.map(encodeURIComponent).join(','),7000)).result;for(const [index,item] of group.entries()){let response=values[item.asset.pairs.kraken.pair]||Object.values(values)[index];if(response)result.set(item.symbol,response)}}catch{await Promise.all(group.map(async item=>{try{let values=(await upstream('Ticker?pair='+encodeURIComponent(item.asset.pairs.kraken.pair),7000)).result,response=Object.values(values)[0];if(response)result.set(item.symbol,response)}catch{}}))}}));if(!result.size)throw Error('No tickers returned');const quotes={};for(const [symbol,r] of result){const last=+r.c[0];if(last>0)quotes[symbol]={last,bid:+r.b[0],ask:+r.a[0],change:null,volume24:+r.v[1],high24:+r.h[1],low24:+r.l[1],receivedAt};}return json({source:'Kraken spot',quotes,receivedAt});}catch(e){return json({error:'Kraken ticker unavailable: '+e.message},502)}
+  try{  const requested=(u.searchParams.get('symbols')||'').split(',').filter(Boolean).map(canonicalSymbol),list=[...new Set([...allowed,...requested])],resolved=(await Promise.all(list.map(async symbol=>({symbol,asset:await marketAsset(symbol,'kraken')})))).filter(x=>x.asset),result=new Map(),receivedAt=Date.now();await Promise.all(Array.from({length:Math.ceil(resolved.length/5)},async(_,i)=>{const group=resolved.slice(i*5,i*5+5),pairs=group.map(x=>x.asset.pairs.kraken.pair);try{let values=(await upstream('Ticker?pair='+pairs.map(encodeURIComponent).join(','),7000)).result;for(const [index,item] of group.entries()){let response=values[item.asset.pairs.kraken.pair]||Object.values(values)[index];if(response)result.set(item.symbol,response)}}catch{await Promise.all(group.map(async item=>{try{let values=(await upstream('Ticker?pair='+encodeURIComponent(item.asset.pairs.kraken.pair),7000)).result,response=Object.values(values)[0];if(response)result.set(item.symbol,response)}catch{}}))}}));if(!result.size)throw Error('No tickers returned');const quotes={};for(const [symbol,r] of result){const last=+r.c[0];if(last>0)quotes[symbol]={last,bid:+r.b[0],ask:+r.a[0],change:null,volume24:+r.v[1],high24:+r.h[1],low24:+r.l[1],receivedAt};}return json({source:'Kraken spot',quotes,receivedAt});}catch(e){return json({error:'Kraken ticker unavailable: '+e.message},502)}
  }
  if(path==='/api/health')return json({service:'Nalu Markets',provider:'Kraken spot',status:'reachable'});
  const asset=ASSETS[path==='/'?'/index.html':path];if(asset)return new Response(asset.base64?Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0)):asset.body,{headers:{'Content-Type':asset.type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'}});

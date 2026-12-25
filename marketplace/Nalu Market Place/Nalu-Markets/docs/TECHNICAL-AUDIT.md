@@ -25,6 +25,7 @@ corrected. The complete repository verification command passes.
 | High | The Bitstamp UI selected an archive route that did not exist, so its historical mode could not load real venue data. | Added validated Bitstamp daily OHLC collection, source-separated storage, readback, unsupported-pair reporting, and a 1D/weekly/calendar-only UI boundary. | Unit tests cover Bitstamp parsing and readback; the live local Worker returned 999 verified BTC daily candles in the latest request window. |
 | High | There was no one-step local workflow to search complete daily history for every configured asset without Cloudflare. | Added “Collect all daily venue history,” which sequentially searches Coinbase and Bitstamp to their documented search floors, reports unsupported pairs and failures, and keeps venue rows separate. | The button is present in the runtime Historical Data dialog. Real Coinbase and Bitstamp requests were verified locally. Collection remains intentionally in memory until the development server stops. |
 | High | Asset selection was hard-coded to 32 symbols, preventing valid tokens from being analyzed even when public exchanges offered real USD markets. | Added cached, rate-limited market discovery across Kraken, Coinbase, and Bitstamp. Watchlist search displays verified venue availability, persists additions locally, and resolves the correct Kraken pair dynamically. | Automated discovery tests pass. A live BONK search found all three venues, and selection loaded 721 real Kraken daily candles. |
+| Medium | The landing page used a generic chart illustration and did not express the Nalu logo's mahina, ʻiwa, candlestick-wave, and Polynesian identity. | Rebuilt the landing around the supplied logo as a preserved source image with screen-blended Canvas layers for symbolic candle fluctuation, ocean currents, mahina illumination, ʻiwa depth, geometric lighting and cursor parallax. | Dark and ivory light modes were visually checked. A 390 px viewport showed no horizontal overflow, the CTA returned HTTP 200, and reduced motion kept the animation canvas unchanged. |
 
 ## Files changed
 
@@ -47,6 +48,8 @@ corrected. The complete repository verification command passes.
   validation, and pair resolution.
 - `web/market.js` and `web/app.js` — persistent custom assets, verified market
   search, and automatic source selection.
+- `index.html` — cinematic living-logo landing, evidence-led capability
+  sections, dual themes, reduced-motion handling, and mobile layout.
 
 Generated `dist/` and `worker/index.js` were rebuilt by the verification
 command and remain deployment artifacts rather than manually maintained source.
@@ -65,6 +68,8 @@ command and remain deployment artifacts rather than manually maintained source.
 - Standalone owner authentication, HTTPS enforcement, cross-origin mutation
   rejection, and cron binding checks passed.
 - Production build and artifact validation passed.
+- Landing-page checks passed at desktop and 390 px mobile widths in dark and
+  light modes; the Canvas remained static under reduced-motion preference.
 
 The local Worker was also started on port 4173 and the workstation successfully
 loaded verified Kraken candles in a browser session.

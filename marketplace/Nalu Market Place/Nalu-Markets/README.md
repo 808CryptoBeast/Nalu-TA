@@ -82,6 +82,13 @@ Cloudflare setup and local Wrangler deployment.
 | `npm run verify` | Run test, build, and validation in order |
 | `npm run deploy` | Deploy using a configured local `wrangler.toml` |
 
+## Technical documentation
+
+- [Calculation reference](docs/FORMULAS.md)
+- [Data provenance](docs/DATA-PROVENANCE.md)
+- [Configuration boundaries](docs/CONFIGURATION.md)
+- [Technical audit](docs/TECHNICAL-AUDIT.md)
+
 ## Publishing to GitHub
 
 Create an empty GitHub repository, then run from this project root:

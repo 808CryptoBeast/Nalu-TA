@@ -8,12 +8,13 @@ const StorageGuard=(()=>{
   const state=raw.format==='Nalu Markets Backup'?raw.state:raw;
   if(!plain(state))throw Error('Backup state is missing.');
   if(raw.format==='Nalu Markets Backup'&&raw.version!==1)throw Error('Unsupported backup version.');
-  if(!Array.isArray(state.positions)||state.positions.length>10000||!Array.isArray(state.journal)||state.journal.length>10000||!plain(state.drawings)||!Array.isArray(state.fav||[])||!Array.isArray(state.alerts||[])||!Array.isArray(state.customAssets||[]))throw Error('Backup arrays or drawing storage are invalid.');
+  if(!Array.isArray(state.positions)||state.positions.length>10000||!Array.isArray(state.journal)||state.journal.length>10000||!plain(state.drawings)||!Array.isArray(state.fav||[])||!Array.isArray(state.alerts||[])||!Array.isArray(state.customAssets||[])||!Array.isArray(state.closedPositions||[]))throw Error('Backup arrays or drawing storage are invalid.');
   const clean={};
   for(const key of ['name','style','asset','tf','compareAsset'])if(validText(state[key]??''))clean[key]=state[key]??'';
   clean.mode=['live','demo'].includes(state.mode)?state.mode:'live';
   clean.theme=themes.has(state.theme)?state.theme:'christmas';
   clean.positions=state.positions.filter(x=>plain(x)&&validText(x.asset)&&Number.isFinite(x.qty)&&x.qty>0&&Number.isFinite(x.entry)&&x.entry>0);
+  clean.closedPositions=(state.closedPositions||[]).filter(x=>plain(x)&&validText(x.asset)&&Number.isFinite(x.qty)&&x.qty>0&&Number.isFinite(x.entry)&&Number.isFinite(x.exit));
   clean.journal=state.journal.filter(x=>plain(x)&&validText(x.title)&&validText(x.notes));
   clean.fav=(state.fav||[]).filter(validText).slice(0,10000);
   clean.alerts=(state.alerts||[]).filter(x=>plain(x)&&validText(x.id)&&validText(x.asset)).slice(0,1000);

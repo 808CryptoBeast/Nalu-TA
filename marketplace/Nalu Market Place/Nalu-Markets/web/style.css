@@ -88,6 +88,18 @@ input[type=color]{height:36px;padding:3px;cursor:pointer}
 .checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .checks label{display:flex;flex-direction:row;align-items:center;gap:8px;color:var(--text);margin:0}
 .checks input{width:16px;height:16px;accent-color:var(--accent)}
+.profile-grid{display:grid;grid-template-columns:1fr;gap:12px}.profile-grid>.panel{margin:0}.profile-grid .custom-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.inline-form{display:flex;align-items:end;gap:8px;margin:12px 0}.inline-form label{flex:1;margin:0}
+.watchlist-card{padding:12px;margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+.panelhead{display:flex;align-items:center;justify-content:space-between;gap:12px}.panelhead h3{margin:0;font-size:14px}.panelhead span{color:var(--muted);font-size:11px}
+.watchlist-items{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.watchlist-items button{padding:5px 8px;color:var(--text)}
+.watchlist-add{display:flex;gap:7px;align-items:center}.watchlist-add select{max-width:180px}
+.wallet-card{display:grid;grid-template-columns:minmax(120px,1fr) auto auto;align-items:center;gap:12px;padding:12px;margin-top:9px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+.wallet-card small{display:block;color:var(--muted);margin-top:3px}.wallet-card code{font-size:11px;color:var(--muted)}.wallet-panel .primary{margin-top:5px}
+.compact-mode .panel{padding:11px}.hide-balances .pnl,.hide-balances .portfolio-total,.hide-balances [data-sensitive="balance"]{filter:blur(7px)}
+.reduced-decoration *{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+@media(max-width:900px){.profile-grid .custom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.profile-grid .custom-grid,.wallet-card{grid-template-columns:1fr}.inline-form,.watchlist-add{align-items:stretch;flex-direction:column}.watchlist-add select{max-width:none}.wallet-card button{justify-self:start}}
 .indicator-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .indicator-tabs button{padding:7px 9px;font-size:12px}
 #indicatorPopup{width:min(620px,calc(100vw - 24px))}

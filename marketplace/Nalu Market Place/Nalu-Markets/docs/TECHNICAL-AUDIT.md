@@ -114,6 +114,24 @@ loaded verified Kraken candles in a browser session.
 - Measured order-book impact remains an estimate and is not an executable quote.
 - Backtests now apply configurable fee and slippage assumptions at entry and
   exit. They still exclude taxes and depth/latency-dependent fill guarantees.
+- The Personal Navigator profile now provides a responsive overview compass,
+  saved analytical workspaces, evidence-gated journal summaries, informational
+  risk preferences, local cover artwork, active named watchlists, public
+  Xaman/Bifrost XRPL address records, and selective schema-validated exports.
+  Workspace switching changes market, timeframe, source, indicators and chart
+  appearance without deleting positions, drawings or journal records.
+- Profile Studio now uses one local state and backup schema for a full-card
+  banner, independent profile image, non-destructive zoom/reposition/crop
+  controls, banner filters and overlays, profile-specific typography, workspace
+  typography, surfaces, density and button styling. Custom themes can be saved,
+  updated, duplicated, exported and imported without replacing the established
+  Hawaiian, seasonal, dark and light themes.
+- Navigator overview cards can be reordered, resized, collapsed, hidden and
+  restored. Card layout is persisted and restored across browser sessions.
+- Public wallet records are browser-local addresses only. Xaman and Bifrost
+  Wallet XRPL records use conservative public-address checks and never request,
+  persist or export seed phrases, private keys, recovery phrases or signatures.
+  No verified wallet balance adapter is configured.
 
 ## Data-source limitations
 
@@ -151,4 +169,16 @@ contained a vendor candle. No missing rows were fabricated.
 9. **Alert delivery:** Durable trigger provenance is now available, but browser
    push/email delivery acknowledgements and retries still require a production
    notification provider and Cloudflare acceptance test.
+10. **Personal Navigator integrations:** Encrypted backups, avatar uploads,
+    cross-device profile synchronization, enforced external trading limits and
+    live read-only wallet balances are intentionally not represented as
+    available. Wallet address format checks are not substitutes for checksum or
+    network ownership verification.
+11. **Profile test matrix:** Core browser rendering and interaction paths were
+    checked in a live local preview. Full pointer/touch accessibility coverage,
+    workspace visual baselines and encrypted backup flows remain outside the
+    current automated suite.
+12. **Profile Studio font availability:** Old English and elegant script
+    selections use local operating-system font stacks and fall back to readable
+    serif/cursive fonts. No remote font service is required.
 

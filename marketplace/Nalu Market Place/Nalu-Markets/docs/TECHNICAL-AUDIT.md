@@ -1,6 +1,6 @@
 # Nalu Markets Technical Audit
 
-Audit completed on 2026-12-24. This report records the changes and the
+Audit updated on 2026-12-26. This report records the changes and the
 verification that was completed in the current repository. It does not claim
 that cloud infrastructure or every device-specific interaction was tested.
 
@@ -44,6 +44,7 @@ corrected. The complete repository verification command passes.
 | Medium | Market Context retained obsolete positive/negative counting and duplicated regime code after the evidence engine was introduced. | Removed the legacy reporting branch so `MarketIntelligence` is the only regime/evidence source used by the workstation. | Full unit, route, build, and artifact verification passes after removal. |
 | Medium | Workspace state and portfolio risk had limited presentation and no explicit save/restore mode, concentration, stress or fee-aware close workflow. | Added Analysis, Research, Replay and Risk workspace restoration; fee-aware unrealized/realized P/L, close-at-mark, HHI, largest-allocation, adverse stress and available correlation-pair reporting. | Browser tests restored Research and Replay modes and rendered six portfolio KPIs. |
 | Medium | Strategy outcomes could not be exported with complete provenance and chart data had no accessible tabular equivalent. | Added JSON export after a completed run and an OHLCV chart-data dialog. | Live backtest enabled export and displayed validation metrics; browser chart-data dialog rendered 30 closed rows. |
+| High | Alert checks used mixed closed/forming inputs, suppressed setup failures and stored no durable provenance for triggers or source errors. | Price and RSI alerts now use verified closed-candle metrics, persist trigger/check-error events with source and candle timestamp, suppress duplicate trigger events, and expose sampling limitations in the UI. | Isolated D1 tests cover alert CRUD, monitor execution and event arrays; all migrations validate. |
 
 ## Files changed
 
@@ -111,7 +112,8 @@ loaded verified Kraken candles in a browser session.
   the owner workstation is visible. The UI already warns that notification may
   be delayed and brief crossings or gaps can be missed.
 - Measured order-book impact remains an estimate and is not an executable quote.
-- Backtest results exclude slippage, taxes, and liquidity constraints.
+- Backtests now apply configurable fee and slippage assumptions at entry and
+  exit. They still exclude taxes and depth/latency-dependent fill guarantees.
 
 ## Data-source limitations
 
@@ -127,17 +129,26 @@ contained a vendor candle. No missing rows were fabricated.
 2. **Alert delivery:** Browser notification delivery and long-duration cron
    behavior require an isolated Cloudflare deployment test. No production
    alerts were created, modified, deleted, or triggered.
-3. **Drawing and touch matrix:** Core drawing code was reviewed, but every
-   drawing tool still requires a full pointer/touch regression pass across
-   desktop and mobile scales.
+3. **Drawing and touch matrix:** Core drawing code is keyboard-addressable and
+   reviewed, but every drawing tool still requires a full automated
+   pointer/touch regression pass across desktop and mobile scales.
 4. **Indicator references:** The test suite now covers more alignment and
    aggregation boundaries, but additional independent fixture sets should be
    used for every configurable indicator and period before making certification
    claims.
-5. **Accessibility:** The price chart now has a keyboard/text path; comparison,
-   research, and equity canvases still need equivalent textual tables for full
-   cross-application accessibility.
-6. **Deployment structure:** This project is nested inside the outer Pages
+5. **Microstructure:** Liquidity comparison currently uses manual REST
+   snapshots. Durable streaming deltas, historical depth, and trade-side
+   absorption are not implemented.
+6. **External adapters:** Macro and NaluLF interfaces are explicit contracts,
+   not live integrations. Provider credentials and implemented transports are
+   required before observations can appear.
+7. **Accessibility:** The price chart now has a keyboard/text path; dedicated
+   remaining canvas views still require broader automated accessibility
+   coverage.
+8. **Deployment structure:** This project is nested inside the outer Pages
    repository and its workflows are only recognized if the Nalu-Markets
    directory is deployed as its own repository root. See `docs/DEPLOYMENT.md`.
+9. **Alert delivery:** Durable trigger provenance is now available, but browser
+   push/email delivery acknowledgements and retries still require a production
+   notification provider and Cloudflare acceptance test.
 

@@ -126,6 +126,27 @@ loaded verified Kraken candles in a browser session.
   typography, surfaces, density and button styling. Custom themes can be saved,
   updated, duplicated, exported and imported without replacing the established
   Hawaiian, seasonal, dark and light themes.
+- Personal Navigator navigation is sectioned into a responsive collapsible
+  sidebar and one active content surface. Search prioritizes the matching
+  section's declared tags, so a wallet search opens Wallets rather than merely
+  finding incidental text in another panel.
+- Profile images now use a local-only IndexedDB asset store. JPEG, PNG and WebP
+  sources up to 25 MB are decoded with pixel/dimension guards, resized locally,
+  iteratively compressed below 2 MB, and kept out of localStorage. HEIC/HEIF is
+  accepted only when the current browser exposes a local decoder. Legacy
+  Base64 profile images migrate to IndexedDB without replacement or network
+  transmission.
+- Banner and avatar editing share a non-destructive crop workspace with drag
+  positioning, zoom, rotation, brightness, saturation, opacity and blur.
+  Existing saved images can be reopened directly from IndexedDB; replacement
+  commit uses a new asset key and preserves the previous asset if preview,
+  optimization, or state persistence fails.
+- Visual edits use a persisted snapshot: previewing does not write draft style
+  values through unrelated saves, while Apply, Cancel, Undo and independent
+  profile/workspace resets are explicit controls.
+- Backup export embeds selected IndexedDB image assets as validated image data,
+  and restoration writes them back to new IndexedDB records before replacing
+  the local profile. Failed image restoration rolls back newly written assets.
 - Navigator overview cards can be reordered, resized, collapsed, hidden and
   restored. Card layout is persisted and restored across browser sessions.
 - Public wallet records are browser-local addresses only. Xaman and Bifrost
@@ -181,4 +202,10 @@ contained a vendor candle. No missing rows were fabricated.
 12. **Profile Studio font availability:** Old English and elegant script
     selections use local operating-system font stacks and fall back to readable
     serif/cursive fonts. No remote font service is required.
+13. **HEIC support:** HEIC/HEIF acceptance depends on the browser's
+    `createImageBitmap` support. Unsupported devices receive an explicit local
+    conversion message rather than a remote upload or fabricated preview.
+14. **Local image persistence:** IndexedDB avoids localStorage Base64 pressure,
+    but remains browser/profile-specific and is removed when browser site data
+    is cleared. Backups remain the supported recovery path.
 

@@ -7,7 +7,8 @@
     "validate": "node scripts/validate-artifact.mjs",
     "dev": "node scripts/embed.mjs && node scripts/dev.mjs",
     "test": "node scripts/embed.mjs && node scripts/test.mjs && node scripts/standalone-test.mjs",
-    "verify": "npm test && npm run build && npm run validate",
+    "audit": "node scripts/audit-sources.mjs",
+    "verify": "npm test && npm run audit && npm run build && npm run validate",
     "deploy": "npx wrangler deploy"
   },
   "engines": {

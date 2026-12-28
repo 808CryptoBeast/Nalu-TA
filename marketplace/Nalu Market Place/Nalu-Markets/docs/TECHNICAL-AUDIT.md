@@ -130,6 +130,13 @@ loaded verified Kraken candles in a browser session.
   sidebar and one active content surface. Search prioritizes the matching
   section's declared tags, so a wallet search opens Wallets rather than merely
   finding incidental text in another panel.
+- The profile-picture fallback initials can be customized or hidden independently
+  of the uploaded avatar. The selected visibility and initials remain included
+  in validated profile backups and also update the top-level profile button.
+- A separate main content-card image can be uploaded, reopened, cropped,
+  optimized and removed without changing the banner, sidebar or global
+  workstation/seasonal artwork. The image is positioned behind only the active
+  lower Navigator card and includes a contrast overlay for readability.
 - Profile images now use a local-only IndexedDB asset store. JPEG, PNG and WebP
   sources up to 25 MB are decoded with pixel/dimension guards, resized locally,
   iteratively compressed below 2 MB, and kept out of localStorage. HEIC/HEIF is

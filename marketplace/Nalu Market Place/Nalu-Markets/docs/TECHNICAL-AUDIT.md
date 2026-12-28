@@ -154,6 +154,19 @@ loaded verified Kraken candles in a browser session.
   Profile-page and per-dashboard-card image layers. Legacy and new image refs
   are included in selective, standard and encrypted backups; deleting local
   profile data now clears IndexedDB image assets as well.
+- Personal Navigator 3.0 separates View Mode from Edit Mode. Normal use hides
+  permanent dashboard/card editing chrome; Edit Profile reveals image, badge,
+  card, layout, and library controls. The oversized profile statistics strip is
+  replaced by locally derived badges with per-badge visibility, ordering,
+  icons, colors, border and shape options.
+- Focus Mode can retain a persisted subset of Overview cards while suppressing
+  decorative image/effect layers. Presentation Mode temporarily masks portfolio
+  amounts, wallet records, journal records and sensitive badges without
+  modifying their stored records. Leaving either mode restores the prior view.
+- Image Library now inventories IndexedDB image assets, reports usage and
+  supports safe removal or reassignment to banner, avatar, main card, full page
+  or individual dashboard-card targets. Referenced-image deletion requires
+  explicit confirmation and removes references atomically.
 - Image editing now exposes fit and aspect-ratio choices alongside drag, zoom,
    rotation, filters and opacity. Available output ratios include 1:1, 4:3,
    3:2, 16:9 and 21:9, while Cover/Contain determine how the original aspect

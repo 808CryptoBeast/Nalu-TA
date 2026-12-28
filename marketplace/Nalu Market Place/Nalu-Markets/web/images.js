@@ -19,7 +19,8 @@ const NaluImages=(()=>{
  async function remove(key){if(key)await run('readwrite',store=>store.delete(key))}
  async function clear(){await run('readwrite',store=>store.clear())}
  async function usage(){let db=await database();return new Promise((resolve,reject)=>{let total=0,count=0,request=db.transaction(STORE,'readonly').objectStore(STORE).openCursor();request.onsuccess=e=>{let cursor=e.target.result;if(cursor){count++;total+=cursor.value?.size||0;cursor.continue()}else resolve({bytes:total,count})};request.onerror=()=>reject(request.error)})}
+ async function list(){let db=await database();return new Promise((resolve,reject)=>{let items=[],request=db.transaction(STORE,'readonly').objectStore(STORE).openCursor();request.onsuccess=e=>{let cursor=e.target.result;if(cursor){items.push({key:cursor.key,...cursor.value});cursor.continue()}else resolve(items.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)))};request.onerror=()=>reject(request.error)})}
  function blobUrl(blob){return URL.createObjectURL(blob)}
  function key(kind){return 'profile-'+kind}
- return {put,get,remove,clear,usage,blobUrl,key};
+ return {put,get,remove,clear,usage,list,blobUrl,key};
 })();

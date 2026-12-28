@@ -137,6 +137,42 @@ loaded verified Kraken candles in a browser session.
   optimized and removed without changing the banner, sidebar or global
   workstation/seasonal artwork. The image is positioned behind only the active
   lower Navigator card and includes a contrast overlay for readability.
+- Each Overview dashboard card now owns an independent background image.
+  Card headers expose edit and restore-surface controls; images are stored in
+  IndexedDB and included in validated backup export/restore alongside the
+  shared main-card image. The main-card overlay was reduced to keep its image
+  visibly present while preserving contrast behind form controls.
+- Card appearance now has a dedicated editor with cover/contain/smart/manual
+  fitting, focal position, zoom, image filters, contrast overlay, typography,
+  colors, border/surface/glass/glow effects, independent width and icons. Card
+  styles can be copied, reset and validated with a readability-ratio notice.
+- Dashboard layout editing adds full/half/third/compact choices, reusable
+  presets, saved layouts, undo/redo/reset and Alt+Arrow keyboard movement and
+  sizing. Additional watchlist, multi-timeframe and market-data-health widgets
+  use only existing local or verified provider state.
+- The profile system supports separate avatar, banner, active main-card, entire
+  Profile-page and per-dashboard-card image layers. Legacy and new image refs
+  are included in selective, standard and encrypted backups; deleting local
+  profile data now clears IndexedDB image assets as well.
+- Image editing now exposes fit and aspect-ratio choices alongside drag, zoom,
+   rotation, filters and opacity. Available output ratios include 1:1, 4:3,
+   3:2, 16:9 and 21:9, while Cover/Contain determine how the original aspect
+   ratio fits the selected crop.
+- Workspace presets now have validated, duplicate-safe JSON imports with a
+  confirmation preview. Imported presets are added as inactive records and do
+  not replace the current market, indicators, drawings or unrelated settings.
+- Position plans retain planner equity, stop/target, fee and slippage
+  assumptions. Portfolio P/L and realized P/L use those assumptions; Portfolio
+  reports informational exposure and concentration warnings without claiming
+  it can enforce limits on external venues.
+- Watch-only wallet cards explicitly state that balance providers are not
+  configured and copy only the public address. No wallet provider receives the
+  address unless a future verified read-only integration is explicitly added.
+- Full and selective profile backups remain available, with an optional
+  encrypted export using local AES-256-GCM and PBKDF2-SHA-256 at 210,000
+  iterations. Passwords are never persisted. Restore recognizes encrypted
+  envelopes, decrypts in browser memory, validates the schema, and only then
+  requests replacement confirmation.
 - Profile images now use a local-only IndexedDB asset store. JPEG, PNG and WebP
   sources up to 25 MB are decoded with pixel/dimension guards, resized locally,
   iteratively compressed below 2 MB, and kept out of localStorage. HEIC/HEIF is

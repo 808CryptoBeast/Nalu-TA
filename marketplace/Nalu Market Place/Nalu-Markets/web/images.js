@@ -17,8 +17,9 @@ const NaluImages=(()=>{
  async function put(key,blob){await run('readwrite',store=>store.put({blob,type:blob.type,size:blob.size,updatedAt:Date.now()},key));return key}
  async function get(key){let record=await run('readonly',store=>store.get(key));if(!record?.blob)throw Error('Saved image is unavailable or corrupted');return record.blob}
  async function remove(key){if(key)await run('readwrite',store=>store.delete(key))}
+ async function clear(){await run('readwrite',store=>store.clear())}
  async function usage(){let db=await database();return new Promise((resolve,reject)=>{let total=0,count=0,request=db.transaction(STORE,'readonly').objectStore(STORE).openCursor();request.onsuccess=e=>{let cursor=e.target.result;if(cursor){count++;total+=cursor.value?.size||0;cursor.continue()}else resolve({bytes:total,count})};request.onerror=()=>reject(request.error)})}
  function blobUrl(blob){return URL.createObjectURL(blob)}
  function key(kind){return 'profile-'+kind}
- return {put,get,remove,usage,blobUrl,key};
+ return {put,get,remove,clear,usage,blobUrl,key};
 })();

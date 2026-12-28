@@ -4,6 +4,7 @@ const StorageGuard=(()=>{
  const validText=v=>typeof v==='string'&&v.length<=20000;
  const validWallet=w=>plain(w)&&typeof w.label==='string'&&typeof w.address==='string'&&['xaman','bifrost'].includes(w.provider)&&['mainnet','testnet'].includes(w.network)&&w.address.length<=120;
  const idText=v=>typeof v==='string'&&v.length<=80;
+ const iconUrl=v=>typeof v==='string'&&/^https:\/\/(?:assets\.coingecko\.com|s2\.coinmarketcap\.com|coin-images\.coingecko\.com)\//.test(v)?v.slice(0,500):'';
  const color=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:'';
  const num=(v,min,max,fallback)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback;
  const fonts=new Set(['system-ui','Eurostile,Arial,sans-serif','Georgia,serif','Old English Text MT,UnifrakturCook,serif','Brush Script MT,Segoe Script,cursive','ui-monospace,monospace']);
@@ -33,7 +34,7 @@ const StorageGuard=(()=>{
   clean.workspaces=(state.workspaces||[]).filter(x=>plain(x)&&validText(x.name)&&plain(x.config)).map(workspace).slice(0,50);
   clean.customThemes=(state.customThemes||[]).filter(x=>plain(x)&&idText(x.id)&&validText(x.name)&&plain(x.profile)&&plain(x.workspace)&&plain(x.chart)).map(x=>({id:x.id,name:x.name.slice(0,50),base:themes.has(x.base)?x.base:'dark',profile:profileStyle(x.profile),workspace:workspaceStyle(x.workspace),chart:x.chart})).slice(0,50);
   clean.alerts=(state.alerts||[]).filter(x=>plain(x)&&validText(x.id)&&validText(x.asset)).slice(0,1000);
-  clean.customAssets=(state.customAssets||[]).filter(x=>plain(x)&&validText(x.symbol)).slice(0,10000);
+  clean.customAssets=(state.customAssets||[]).filter(x=>plain(x)&&validText(x.symbol)).map(x=>({symbol:x.symbol.slice(0,20),name:validText(x.name)?x.name.slice(0,100):x.symbol,venues:Array.isArray(x.venues)?x.venues.filter(v=>['kraken','coinbase','bitstamp'].includes(v)):[],icon:iconUrl(x.icon)})).slice(0,10000);
   clean.drawings={};for(const [key,value] of Object.entries(state.drawings)){if(!validText(key)||!Array.isArray(value)||value.length>10000)continue;clean.drawings[key]=value.filter(x=>plain(x)&&plain(x.a)&&Number.isFinite(x.a.t)&&Number.isFinite(x.a.p)).slice(0,10000)}
   clean.ind=plain(state.ind)?Object.fromEntries(Object.entries(state.ind).filter(([k,v])=>validText(k)&&typeof v==='boolean')):{};
   clean.periods=plain(state.periods)?Object.fromEntries(Object.entries(state.periods).filter(([k,v])=>validText(k)&&Number.isFinite(v)&&v>=2&&v<=200)):{};

@@ -181,6 +181,17 @@ loaded verified Kraken candles in a browser session.
 - Watch-only wallet cards explicitly state that balance providers are not
   configured and copy only the public address. No wallet provider receives the
   address unless a future verified read-only integration is explicitly added.
+- Market lookup now searches the complete Kraken/Coinbase/Bitstamp USD catalog
+  with exact/prefix relevance ordering, pagination, venue filtering and
+  keyboard Enter selection. Results expose chartable venue capabilities instead
+  of implying every market is available through every provider.
+- Dynamic Kraken assets now participate in REST ticker refresh and WebSocket
+  ticker subscriptions. Saved custom assets retain venue metadata and reopen on
+  the correct Kraken live or Coinbase/Bitstamp daily-history path after reload.
+- Dynamic market results include cached CoinGecko thumbnail metadata. Built-in
+  tokens continue using the established CoinMarketCap IDs; unknown or failed
+  thumbnails fall back to deterministic, colored symbol initials. No token
+  icon failure can block search, selection or chart loading.
 - Full and selective profile backups remain available, with an optional
   encrypted export using local AES-256-GCM and PBKDF2-SHA-256 at 210,000
   iterations. Passwords are never persisted. Restore recognizes encrypted

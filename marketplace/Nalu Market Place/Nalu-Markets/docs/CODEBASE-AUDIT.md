@@ -71,6 +71,17 @@ contained unrelated user changes.
 - Hypotheses can open their chart, export their findings into the existing
   journal, or be independently deleted.
 
+### Point-in-time replay synchronization
+
+- Historical replay now recomputes registered indicator arrays and Market
+  Context from only the visible candle prefix.
+- Replay displays the regime, core dimensions, initialization coverage and
+  hidden-future count alongside the chart.
+- Matching hypotheses are evaluated as preview-only observations at the replay
+  timestamp and never mutate live evidence history.
+- A deterministic no-look-ahead fixture verifies that future candles are absent
+  from each replay snapshot.
+
 ### Integrity and reliability
 
 - Added a duplicate static-ID/reference audit. It found and fixed a collision

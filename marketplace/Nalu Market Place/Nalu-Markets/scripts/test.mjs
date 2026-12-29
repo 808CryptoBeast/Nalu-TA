@@ -38,6 +38,10 @@ assert.deepEqual(JSON.parse(JSON.stringify(TA.ichimokuReading(120,110,105,100,90
 assert.equal(c.cci.at(-1),0);assert.equal(c.roc.at(-1),0);assert.equal(c.willr.at(-1),-50);assert.equal(c.adx.at(-1),0);const trending=Array.from({length:100},(_,i)=>({o:10+i,h:11+i,l:9+i,c:10+i,v:1}));const t=TA.calculate(trending,n);assert.equal(t.adx.at(-1),100);assert.ok(Math.abs(t.roc.at(-1)-100*(109/97-1))<1e-9);assert.equal(t.cci[18],null);assert.equal(t.adx[26],null);
 assert.ok(t.plusDI.at(-1)>t.minusDI.at(-1));assert.equal(t.plusDI.at(-1),100/2);
 const intelligence=vm.runInNewContext((await readFile('web/intelligence.js','utf8'))+'\nMarketIntelligence');
+const researchMath=vm.runInNewContext((await readFile('web/research.js','utf8')).split('})();')[0]+'})();\nResearchMath');
+const replayFixture=Array.from({length:10},(_,i)=>({t:i,c:i+1,o:i+1,h:i+2,l:i,v:1}));
+const replaySnapshot=researchMath.replay(replayFixture,4);
+assert.equal(replaySnapshot.rows.length,5);assert.equal(replaySnapshot.rows.at(-1).c,5);assert.equal(replaySnapshot.rows.some(x=>x.c>5),false);
 const recoveryRows=Array.from({length:80},(_,i)=>({t:i*86400000,o:95+i*.06,h:103+i*.06,l:93+i*.06,c:100,v:10+i%5}));
 const fill=(len,value)=>Array.from({length:len},()=>value),recoveryValues={...TA.calculate(recoveryRows,{...n,EMA:19,EMA3:50}),rsi:fill(80,56),mfi:fill(80,50)};
 Object.assign(recoveryValues,{ema:fill(80,98),ema3:fill(80,97),tenkan:fill(80,99),kijun:fill(80,97),spanA:fill(80,105),spanB:fill(80,104),spanAraw:fill(80,96),spanBraw:fill(80,98),adx:fill(80,30),plusDI:fill(80,25),minusDI:fill(80,15),atr:[...Array.from({length:79},(_,i)=>i+1),40],rsi:[...fill(79,54),56],macd:fill(80,.2),hist:[...fill(79,.1),.2],roc:fill(80,2),obv:Array.from({length:80},(_,i)=>i)});

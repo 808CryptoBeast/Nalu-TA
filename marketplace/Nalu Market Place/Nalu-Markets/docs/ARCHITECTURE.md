@@ -58,6 +58,10 @@ Nalu-Markets/
 7. Chart, calculation and Market Context timings are measured locally through
    `window.NaluDiagnostics.snapshot()` and the chart diagnostics panel. No
    telemetry is transmitted.
+8. Research hypotheses remain browser-local. They reference the active
+   closed-candle Market Context dimensions, preserve immutable originals,
+   append revisions and evidence snapshots, and can be copied into the existing
+   journal without changing production alerts or positions.
 
 ## Generated and ignored outputs
 

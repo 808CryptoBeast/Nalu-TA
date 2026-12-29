@@ -54,6 +54,23 @@ contained unrelated user changes.
 - Forward outcomes remain explicitly descriptive and are not included in
   similarity matching.
 
+### Hypothesis and evidence invalidation
+
+- Added local-first research hypotheses to the Journal workspace with asset,
+  timeframe, expected direction, supporting dimension and invalidation
+  dimension.
+- Preserves an immutable original statement and supporting/contradictory/
+  invalidation notes.
+- Statement revisions create append-only version records.
+- New closed-candle Market Context evidence automatically appends point-in-time
+  evaluations for matching active asset/timeframe records.
+- Hypotheses classify evidence as supported, contradicted, monitoring,
+  invalidated or unavailable using the same core Context dimensions.
+- Evaluation snapshots retain source, received time, closed timestamp, regime,
+  and dimension evidence for later inspection.
+- Hypotheses can open their chart, export their findings into the existing
+  journal, or be independently deleted.
+
 ### Integrity and reliability
 
 - Added a duplicate static-ID/reference audit. It found and fixed a collision

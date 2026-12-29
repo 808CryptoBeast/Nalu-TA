@@ -2,7 +2,7 @@ import {access,readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 
 const root=process.cwd(),web=join(root,'web');
-const required=['index.html','style.css','timeframes.js','market.js','storage.js','images.js','wallets.js','indicators.js','intelligence.js','app.js','research.js','nalu-markets-logo.png','merrie-monarch.webp','polynesian-motifs.webp','christmas-emblem.webp','halloween-emblem.webp','easter-emblem.webp','hawaiian-islands.webp'];
+const required=['index.html','style.css','timeframes.js','market.js','storage.js','images.js','wallets.js','indicators.js','intelligence.js','guides.js','app.js','research.js','nalu-markets-logo.png','merrie-monarch.webp','polynesian-motifs.webp','christmas-emblem.webp','halloween-emblem.webp','easter-emblem.webp','hawaiian-islands.webp'];
 await Promise.all(required.map(file=>access(join(web,file))));
 
 const html=await readFile(join(web,'index.html'),'utf8'),css=await readFile(join(web,'style.css'),'utf8');

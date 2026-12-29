@@ -21,6 +21,38 @@ contained unrelated user changes.
 - Alert monitoring now evaluates newly completed samples since the last check,
   allowing transient threshold crossings inside the 1-minute response window to
   be recorded before a scheduled run returns.
+- Added a local diagnostics panel and `NaluDiagnostics.snapshot()` for chart
+  frame duration, calculation duration, cache hits, active indicator count and
+  subscription status.
+
+### Shared analytical infrastructure
+
+- Added a versioned registry for all 21 current indicators. Registry records
+  define category, methodology, warm-up, required data, outputs, visualization
+  and consensus eligibility.
+- Indicator selector groups and names now derive from the registry.
+- Consensus groups correlated indicators by independent dimensions, so several
+  moving averages cannot outweigh momentum, structure or participation simply
+  through count.
+- Volatility magnitude, raw volume and unavailable/timeframe-incompatible
+  references are excluded transparently from directional consensus.
+- Context exposes agreement, independent dimension coverage, conflicts and
+  exclusion reasons without presenting the result as a future-price
+  probability.
+- Added deterministic tests for registry validation, grouped consensus and
+  non-directional exclusions.
+
+### Regime evolution and analog research
+
+- Regime transitions now record duration, prior regime, source evidence and
+  contributing dimensions.
+- Historical fingerprint matches expose similarity, evidence snapshot, 5/20
+  bar outcomes and adverse/favorable excursions.
+- Analog selection is non-overlapping at the 20-bar horizon, reducing
+  double-counting of one underlying outcome.
+- Regime and analog rows navigate the main chart to their historical timestamp.
+- Forward outcomes remain explicitly descriptive and are not included in
+  similarity matching.
 
 ### Integrity and reliability
 

@@ -32,5 +32,37 @@ const TA=(()=>{
   return {cci,roc,willr,adx,plusDI,minusDI,ema:ema(c,n.EMA),ema2:ema(c,n.EMA2),ema3:ema(c,n.EMA3),sma:sma(c,n.SMA),wma:wma(c,n.WMA),upper,lower,mid,vwap,atr,macd,signal,hist,stoch,stochD:sma(stoch,3),obv,tenkan,kijun,spanA,spanB,spanAraw,spanBraw,donHigh:range(d,n.DONCHIAN,true),donLow:range(d,n.DONCHIAN,false),kcUpper:kc.map((v,i)=>v==null||ka[i]==null?null:v+2*ka[i]),kcLower:kc.map((v,i)=>v==null||ka[i]==null?null:v-2*ka[i])};
  }
  function heikin(d){let prev=null;return d.map(b=>{const c=(b.o+b.h+b.l+b.c)/4,o=prev?(prev.o+prev.c)/2:(b.o+b.c)/2;return prev={...b,o,c,h:Math.max(b.h,o,c),l:Math.min(b.l,o,c)}})}
- return {sma,ema,rma,wma,trueRange,ichimokuReading,calculate,heikin};
+ const registry=(()=>{
+  const definitions={};
+  const add=(id,definition)=>{
+   const required=['name','group','method','warmup','requirements','outputs','visual','consensus','version'];
+   if(required.some(key=>definition[key]==null))throw Error('Invalid indicator registration: '+id);
+   if(definitions[id])throw Error('Duplicate indicator registration: '+id);
+   definitions[id]=Object.freeze({id,...definition});
+   return definitions[id];
+  };
+  add('EMA',{name:'Exponential moving average',group:'Trend',method:'EMA smooth',warmup:19,requirements:['close'],outputs:['ema'],visual:'overlay',consensus:{eligible:true,dimension:'trend'},version:1});
+  add('EMA2',{name:'EMA · second',group:'Trend',method:'EMA smooth',warmup:3,requirements:['close'],outputs:['ema2'],visual:'overlay',consensus:{eligible:true,dimension:'trend'},version:1});
+  add('EMA3',{name:'EMA · third',group:'Trend',method:'EMA smooth',warmup:11,requirements:['close'],outputs:['ema3'],visual:'overlay',consensus:{eligible:true,dimension:'trend'},version:1});
+  add('SMA',{name:'Simple moving average',group:'Trend',method:'Arithmetic rolling mean',warmup:50,requirements:['close'],outputs:['sma'],visual:'overlay',consensus:{eligible:true,dimension:'trend'},version:1});
+  add('WMA',{name:'Weighted moving average',group:'Trend',method:'Linear-weight rolling mean',warmup:20,requirements:['close'],outputs:['wma'],visual:'overlay',consensus:{eligible:true,dimension:'trend'},version:1});
+  add('ICHIMOKU',{name:'Ichimoku Cloud (9/26/52/26)',group:'Trend',method:'Midpoint ranges with 26-bar displacement',warmup:78,requirements:['ohlc'],outputs:['tenkan','kijun','spanA','spanB'],visual:'overlay-cloud',consensus:{eligible:true,dimension:'equilibrium'},version:1});
+  add('DONCHIAN',{name:'Donchian channel',group:'Trend',method:'Rolling highest high / lowest low',warmup:20,requirements:['high','low','close'],outputs:['donHigh','donLow'],visual:'channel',consensus:{eligible:true,dimension:'structure'},version:1});
+  add('BOLL',{name:'Bollinger Bands',group:'Volatility',method:'SMA plus/minus two population standard deviations',warmup:20,requirements:['close'],outputs:['upper','mid','lower'],visual:'channel',consensus:{eligible:true,dimension:'volatility'},version:1});
+  add('KELTNER',{name:'Keltner channel',group:'Volatility',method:'EMA plus/minus two ATR',warmup:20,requirements:['ohlc'],outputs:['kcUpper','kcLower'],visual:'channel',consensus:{eligible:true,dimension:'volatility'},version:1});
+  add('ATR',{name:'Average true range',group:'Volatility',method:'Wilder true range average',warmup:14,requirements:['ohlc'],outputs:['atr'],visual:'pane',consensus:{eligible:false,dimension:'volatility',reason:'Magnitude, not direction'},version:1});
+  add('RSI',{name:'Relative strength index',group:'Momentum',method:'Wilder smoothed gains and losses',warmup:14,requirements:['close'],outputs:['rsi'],visual:'pane',consensus:{eligible:true,dimension:'momentum'},version:1});
+  add('MFI',{name:'Money flow index',group:'Momentum',method:'Positive/negative typical-price money flow',warmup:14,requirements:['ohlcv'],outputs:['mfi'],visual:'pane',consensus:{eligible:true,dimension:'momentum'},version:1});
+  add('MACD',{name:'MACD (12/26/9)',group:'Momentum',method:'EMA12 minus EMA26 with EMA9 signal',warmup:35,requirements:['close'],outputs:['macd','signal','hist'],visual:'pane',consensus:{eligible:true,dimension:'acceleration'},version:1});
+  add('STOCH',{name:'Stochastic oscillator',group:'Momentum',method:'Close location in rolling high-low range',warmup:14,requirements:['ohlc'],outputs:['stoch','stochD'],visual:'pane',consensus:{eligible:true,dimension:'momentum'},version:1});
+  add('CCI',{name:'Commodity channel index',group:'Momentum',method:'Typical-price deviation from rolling mean',warmup:20,requirements:['ohlc'],outputs:['cci'],visual:'pane',consensus:{eligible:true,dimension:'momentum'},version:1});
+  add('ROC',{name:'Rate of change',group:'Momentum',method:'N-bar close percentage change',warmup:12,requirements:['close'],outputs:['roc'],visual:'pane',consensus:{eligible:true,dimension:'momentum'},version:1});
+  add('WILLR',{name:'Williams %R',group:'Momentum',method:'Close location in rolling high-low range',warmup:14,requirements:['ohlc'],outputs:['willr'],visual:'pane',consensus:{eligible:true,dimension:'momentum'},version:1});
+  add('ADX',{name:'Average directional index',group:'Momentum',method:'Wilder DMI/ADX smoothing',warmup:28,requirements:['ohlc'],outputs:['adx','plusDI','minusDI'],visual:'pane',consensus:{eligible:true,dimension:'trend-strength'},version:1});
+  add('VOL',{name:'Volume',group:'Volume',method:'Direct reported candle volume',warmup:20,requirements:['volume'],outputs:['volume'],visual:'overlay-volume',consensus:{eligible:false,dimension:'participation',reason:'Magnitude requires direction from price'},version:1});
+  add('VWAP',{name:'UTC session VWAP',group:'Volume',method:'Daily UTC volume-weighted typical price',warmup:1,requirements:['ohlcv'],outputs:['vwap'],visual:'overlay',consensus:{eligible:true,dimension:'equilibrium'},version:1});
+  add('OBV',{name:'On-balance volume',group:'Volume',method:'Cumulative signed close-change volume',warmup:2,requirements:['close','volume'],outputs:['obv'],visual:'pane',consensus:{eligible:true,dimension:'participation'},version:1});
+  return Object.freeze({all:()=>Object.values(definitions),get:id=>definitions[id]||null,ids:()=>Object.keys(definitions),groups:()=>[...new Set(Object.values(definitions).map(x=>x.group))]});
+ })();
+ return {sma,ema,rma,wma,trueRange,ichimokuReading,calculate,heikin,registry};
 })();

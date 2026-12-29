@@ -42,8 +42,12 @@ Nalu-Markets/
    and REST refreshes.
 2. `web/research.js` and `web/app.js` request alternate-venue history explicitly
    through Coinbase or Bitstamp routes; these series are never blended.
-3. `web/indicators.js` produces calculation arrays. `web/intelligence.js`
-   consumes verified closed candles and reports evidence/uncertainty.
+3. `web/indicators.js` owns the versioned indicator registry and produces
+   calculation arrays. Registration includes methodology, requirements,
+   warm-up, outputs, visualization type and consensus eligibility.
+   `web/intelligence.js` consumes verified closed candles, groups correlated
+   indicators by independent evidence dimension, and reports evidence,
+   exclusions, contradictions and uncertainty.
 4. `worker/router.js` provides catalog, OHLC, ticker, depth and contract
    endpoints. `worker/archive.js` owns D1 archive, alerts and scheduled history
    collection.
@@ -51,6 +55,9 @@ Nalu-Markets/
    HTTPS and write-origin protection.
 6. Browser-local profile records use localStorage; optimized image blobs use
    IndexedDB. Backup exports embed image data only for transport.
+7. Chart, calculation and Market Context timings are measured locally through
+   `window.NaluDiagnostics.snapshot()` and the chart diagnostics panel. No
+   telemetry is transmitted.
 
 ## Generated and ignored outputs
 

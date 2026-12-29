@@ -39,6 +39,31 @@ remain unavailable rather than being replaced with zero.
   benchmark performance, minus one.
 - Historical fingerprints describe verified loaded samples and are not
   probabilities or forecasts.
+- Historical analogs are ranked by normalized state distance and filtered so
+  selected samples are at least 20 bars apart. Matching never uses forward
+  outcomes; outcomes are attached only after the historical match is selected.
+- Analogs report 5-bar and 20-bar returns, maximum adverse excursion, maximum
+  favorable excursion and observed recovery without claiming predictive value.
+- Regime transitions are classified with the same point-in-time inputs as the
+  live regime. Duration, prior regime and transition contributors are derived
+  from the classification sequence without future candles.
+
+## Consensus and registry
+
+- Each registered indicator declares a calculation version, required fields,
+  warm-up, outputs, visualization type and consensus dimension.
+- Directional consensus is calculated after grouping indicators by independent
+  dimension. Multiple moving averages contribute to one trend dimension rather
+  than separate votes.
+- Per-dimension direction is the mean of bounded eligible indicator values.
+  Values within ±0.20 are treated as neutral.
+- Agreement is the largest share of bullish or bearish dimensions among
+  directional dimensions. It is evidence agreement, not a future-price
+  probability.
+- Unavailable, uninitialized, timeframe-incompatible and non-directional
+  measurements are explicitly excluded with a reason.
+- Contradictions are reported when independent dimensions have opposing
+  directional values exceeding the neutral threshold.
 
 ## Strategy testing
 

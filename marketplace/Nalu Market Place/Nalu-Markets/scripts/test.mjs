@@ -39,6 +39,15 @@ Object.assign(recoveryValues,{ema:fill(80,98),ema3:fill(80,97),tenkan:fill(80,99
 const recovery=intelligence.analyze(recoveryRows,recoveryValues,n);assert.equal(recovery.regime.name,'Early recovery');assert.equal(recovery.dimensions.find(x=>x.name==='Equilibrium').state,'below');assert.equal(recovery.dimensions.find(x=>x.name==='Direction').state,'Upward');assert.ok(recovery.scenarios.some(x=>x.name==='Early recovery'));assert.ok(recovery.evidence.some(x=>x.name==='Chikou & future cloud'));
 const closed=intelligence.closedRows([{t:1000,c:1},{t:2000,c:2}], '1m',{ '1m':1 },61000);assert.deepEqual(JSON.parse(JSON.stringify(closed)),[{t:1000,c:1}]);assert.equal(intelligence.analyze(recoveryRows.slice(0,10),{...recoveryValues,spanA:recoveryValues.spanA.slice(0,10)},n).regime.name,'Developing structure');
 assert.equal(intelligence.analyze([],{},n).regime.name,'Insufficient evidence');assert.equal(intelligence.analyze(recoveryRows,{...recoveryValues,ema3:fill(80,null)},n).dimensions.find(x=>x.name==='Direction').value,null);
+const activeValues={...recoveryValues,mid:fill(80,99),upper:fill(80,102),lower:fill(80,96),ema:fill(80,98),vwap:fill(80,99.5)};
+const active=intelligence.activeEvidence(recoveryRows,activeValues,{...n,EMA:19,BOLL:20},{BOLL:true,EMA:true,VWAP:true},{timeframe:'4h'});
+assert.deepEqual(JSON.parse(JSON.stringify(active.map(x=>x.name))),['EMA','UTC session VWAP','Bollinger Bands']);
+assert.equal(active.find(x=>x.name==='Bollinger Bands').state,'Within bands');
+assert.match(active.find(x=>x.name==='Bollinger Bands').detail,/period 20 \/ 2σ/);
+assert.equal(intelligence.activeEvidence(recoveryRows,activeValues,n,{VWAP:true},{timeframe:'1w'}).find(x=>x.name==='UTC session VWAP').state,'Timeframe mismatch');
+const oscillatorEvidence=intelligence.activeEvidence(recoveryRows,{rsi:fill(80,31),mfi:fill(80,39.6),adx:fill(80,24.6),plusDI:fill(80,14),minusDI:fill(80,31.8)},n,{RSI:true,MFI:true,ADX:true},{timeframe:'1w'});
+assert.equal(oscillatorEvidence.find(x=>x.name==='RSI(14)').state,'Bearish, near extreme');
+assert.equal(oscillatorEvidence.find(x=>x.name==='ADX / DMI').state,'Moderate bearish trend');
 const flatRows=Array.from({length:120},(_,i)=>({t:i*86400000,o:100,h:100,l:100,c:100,v:10})),flatValues=TA.calculate(flatRows,{...n,EMA:19,EMA3:50}),flatAnalysis=intelligence.analyze(flatRows,{...flatValues,rsi:fill(120,50),mfi:fill(120,50)},n);assert.ok(['Developing structure','Consolidation','Conflicting evidence'].includes(flatAnalysis.regime.name));assert.ok(flatAnalysis.timeline.length>0);
 assert.equal(recovery.fingerprint.available || recovery.fingerprint.count===0,true);assert.ok(recovery.levels.every(x=>!Number.isNaN(x.atrDistance)));assert.ok(recovery.projectedLevels.every(x=>x.projected));
 const worker=await import('../worker/index.js');

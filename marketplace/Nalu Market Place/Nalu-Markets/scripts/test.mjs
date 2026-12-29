@@ -42,6 +42,14 @@ const researchMath=vm.runInNewContext((await readFile('web/research.js','utf8'))
 const replayFixture=Array.from({length:10},(_,i)=>({t:i,c:i+1,o:i+1,h:i+2,l:i,v:1}));
 const replaySnapshot=researchMath.replay(replayFixture,4);
 assert.equal(replaySnapshot.rows.length,5);assert.equal(replaySnapshot.rows.at(-1).c,5);assert.equal(replaySnapshot.rows.some(x=>x.c>5),false);
+const ruleRows=Array.from({length:9},(_,i)=>({t:i,o:10+i,h:11+i,l:9+i,c:10+i,v:100}));
+const ruleValues={rsi:[null,null,25,35,55,65,45,35,30]};
+assert.equal(researchMath.evaluateRule(ruleRows,ruleValues,{output:'rsi',operator:'crossAbove',threshold:30},3),true);
+assert.equal(researchMath.evaluateRule(ruleRows,ruleValues,{output:'rsi',operator:'crossAbove',threshold:30},4),false);
+const ruleSim=researchMath.simulateRules(ruleRows,ruleValues,{balance:100,feePct:0,slippageBps:0,entryLogic:'AND',exitLogic:'AND',entry:[{output:'rsi',operator:'crossAbove',threshold:30}],exit:[{output:'rsi',operator:'crossBelow',threshold:40}]});
+assert.equal(ruleSim.executions,2);assert.equal(ruleSim.closedTrades,1);assert.equal(ruleSim.signals[0].index,4);assert.equal(ruleSim.signals[1].index,8);
+const strategyBackup=StorageGuard.normalized({...validBackup.state,strategies:[{id:'s1',name:'RSI cross',asset:'XRP',timeframe:'4h',entryLogic:'AND',exitLogic:'AND',balance:10000,feePct:.1,slippageBps:5,entry:[{output:'rsi',operator:'crossAbove',threshold:30}],exit:[{output:'rsi',operator:'crossBelow',threshold:40}]}]});
+assert.equal(strategyBackup.strategies[0].entry[0].output,'rsi');
 const recoveryRows=Array.from({length:80},(_,i)=>({t:i*86400000,o:95+i*.06,h:103+i*.06,l:93+i*.06,c:100,v:10+i%5}));
 const fill=(len,value)=>Array.from({length:len},()=>value),recoveryValues={...TA.calculate(recoveryRows,{...n,EMA:19,EMA3:50}),rsi:fill(80,56),mfi:fill(80,50)};
 Object.assign(recoveryValues,{ema:fill(80,98),ema3:fill(80,97),tenkan:fill(80,99),kijun:fill(80,97),spanA:fill(80,105),spanB:fill(80,104),spanAraw:fill(80,96),spanBraw:fill(80,98),adx:fill(80,30),plusDI:fill(80,25),minusDI:fill(80,15),atr:[...Array.from({length:79},(_,i)=>i+1),40],rsi:[...fill(79,54),56],macd:fill(80,.2),hist:[...fill(79,.1),.2],roc:fill(80,2),obv:Array.from({length:80},(_,i)=>i)});

@@ -63,7 +63,37 @@ const ResearchMath=(()=>{
   for(const r of returns){equity*=1+r;peak=Math.max(peak,equity);maxDrawdown=Math.max(maxDrawdown,1-equity/peak)}
   return {expectancy:mean(returns),profitFactor:grossLoss?grossWin/grossLoss:null,winRate:wins.length/returns.length,maxDrawdown};
  }
- return {measures,advanced,regression,entropy,hurst,match,compare,impact,replay,correlationMatrix,relativeStrength,walkForward,monteCarlo,strategyDiagnostics,bookSnapshot,snapshotChange};
+ function ruleValue(rows,values,rule,index){
+  if(rule.output==='close')return rows[index]?.c;
+  if(rule.output==='volume')return rows[index]?.v;
+  return values[rule.output]?.[index];
+ }
+ function evaluateRule(rows,values,rule,index){
+  if(!rule||index<0)return false;let value=ruleValue(rows,values,rule,index),prior=ruleValue(rows,values,rule,index-1),threshold=Number(rule.threshold);if(!Number.isFinite(value)||!Number.isFinite(threshold))return false;
+  if(rule.operator==='gt')return value>threshold;
+  if(rule.operator==='gte')return value>=threshold;
+  if(rule.operator==='lt')return value<threshold;
+  if(rule.operator==='lte')return value<=threshold;
+  if(rule.operator==='crossAbove')return Number.isFinite(prior)&&prior<=threshold&&value>threshold;
+  if(rule.operator==='crossBelow')return Number.isFinite(prior)&&prior>=threshold&&value<threshold;
+  return false;
+ }
+ function evaluateGroup(rows,values,rules,index,logic='AND'){
+  if(!Array.isArray(rules)||!rules.length)return false;let results=rules.map(rule=>evaluateRule(rows,values,rule,index));if(results.some(value=>value!==true)&&rules.some((rule,i)=>ruleValue(rows,values,rule,index)==null))return false;return logic==='OR'?results.some(Boolean):results.every(Boolean);
+ }
+ function simulateRules(rows,values,definition={}){
+  if(!Array.isArray(rows)||rows.length<2)throw Error('At least two completed candles are required');
+  let entry=definition.entry||[],exit=definition.exit||[],entryLogic=definition.entryLogic||'AND',exitLogic=definition.exitLogic||'AND',cash=Number(definition.balance)||10000,qty=0,entryPrice=null,entryCost=0,equity=[],closed=[],signals=[],fee=Math.max(0,Number(definition.feePct)||0)/100,slip=Math.max(0,Number(definition.slippageBps)||0)/10000,peak=cash,maxDrawdown=0;
+  if(!entry.length||!exit.length)throw Error('Define at least one entry and exit rule');
+  for(let i=0;i<rows.length;i++){
+   if(i>0&&qty===0&&evaluateGroup(rows,values,entry,i-1,entryLogic)){let fill=rows[i].o*(1+slip);qty=cash/(fill*(1+fee));entryPrice=fill;entryCost=qty*fill;cash=0;signals.push({type:'entry',index:i,t:rows[i].t,price:fill})}
+   else if(i>0&&qty>0&&evaluateGroup(rows,values,exit,i-1,exitLogic)){let fill=rows[i].o*(1-slip),proceeds=qty*fill*(1-fee);closed.push(proceeds-entryCost);signals.push({type:'exit',index:i,t:rows[i].t,price:fill});cash=proceeds;qty=0;entryPrice=null;entryCost=0}
+   let marked=cash+qty*rows[i].c;peak=Math.max(peak,marked);maxDrawdown=Math.max(maxDrawdown,1-marked/peak);equity.push(marked);
+  }
+  let ending=equity.at(-1),returns=closed.map(value=>value/(Number(definition.balance)||10000)),wins=closed.filter(x=>x>0).length;
+  return {endingEquity:ending,returnPct:(ending/(Number(definition.balance)||10000)-1)*100,maxDrawdownPct:maxDrawdown*100,closedTrades:closed.length,executions:signals.length,wins,losses:closed.length-wins,winRate:closed.length?wins/closed.length:null,profitFactor:Math.abs(closed.filter(x=>x<0).reduce((a,b)=>a+b,0))?closed.filter(x=>x>0).reduce((a,b)=>a+b,0)/Math.abs(closed.filter(x=>x<0).reduce((a,b)=>a+b,0)):null,signals,closedReturns:returns,equity};
+ }
+ return {measures,advanced,regression,entropy,hurst,match,compare,impact,replay,correlationMatrix,relativeStrength,walkForward,monteCarlo,strategyDiagnostics,bookSnapshot,snapshotChange,ruleValue,evaluateRule,evaluateGroup,simulateRules};
 })();
 (()=>{
  const day=86400000,dt=t=>t?new Date(t).toISOString().slice(0,10):'—',num=(v,d=2)=>Number.isFinite(v)?fmt(v,d):'—',usd=v=>Number.isFinite(v)?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2}).format(v):'—',pct=v=>Number.isFinite(v)?pc(v):'—',opts=symbols.map(a=>'<option value="'+a[0]+'">'+a[0]+' · '+a[1]+'</option>').join('');

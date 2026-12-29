@@ -82,6 +82,18 @@ contained unrelated user changes.
 - A deterministic no-look-ahead fixture verifies that future candles are absent
   from each replay snapshot.
 
+### Registry-driven strategy laboratory
+
+- Added visual entry and exit rule groups powered by outputs declared in the
+  shared indicator registry.
+- Supports AND/OR grouping, thresholds, crossovers, closed-candle evaluation
+  and next-open execution.
+- Strategy definitions are browser-local, versioned and schema-validated.
+- Simulations include configurable balance, fee and slippage assumptions and
+  reuse walk-forward/Monte Carlo reporting and result export.
+- The builder is research-only; no automatic trading or production alert
+  modification is connected.
+
 ### Integrity and reliability
 
 - Added a duplicate static-ID/reference audit. It found and fixed a collision

@@ -1,7 +1,7 @@
 const allowed = new Set(['XRP','BTC','ETH','SOL','FLR','ADA','AVAX','LINK','DOGE','XLM','LTC','BCH','DOT','ATOM','UNI','AAVE','ALGO','HBAR','NEAR','SUI','APT','ARB','OP','FIL','ETC','TRX','XTZ','INJ','RENDER','PEPE','SHIB','USDC']);
 const symbolPattern=/^[A-Z0-9][A-Z0-9._-]{0,19}$/;
 const canonicalSymbol=s=>({'XBT':'BTC','XDG':'DOGE'}[String(s||'').toUpperCase()]||String(s||'').toUpperCase());
-let marketDirectory=null,marketDirectoryAt=0,marketDirectoryPending=null,marketIcons=new Map(),marketIconsAt=0,marketIconsPending=null;
+let marketDirectory=null,marketDirectoryAt=0,marketDirectoryPending=null,marketIcons=new Map(),marketNames=new Map(),marketRanks=new Map(),marketIconsAt=0,marketIconsPending=null;
 const aliases = {LTC:['LTCUSD','XLTCZUSD'],BCH:['BCHUSD','XBCHZUSD'],DOT:['DOTUSD','XDOTZUSD'],ATOM:['ATOMUSD','XATOMZUSD'],UNI:['UNIUSD','XUNIZUSD'],AAVE:['AAVEUSD','XAAVEZUSD'],ALGO:['ALGOUSD','XALGOZUSD'],HBAR:['HBARUSD','XHBARZUSD'],NEAR:['NEARUSD','XNEARZUSD'],SUI:['SUIUSD','XSUIZUSD'],APT:['APTUSD','XAPTZUSD'],ARB:['ARBUSD','XARBZUSD'],OP:['OPUSD','XOPZUSD'],FIL:['FILUSD','XFILZUSD'],ETC:['ETCUSD','XETCZUSD'],TRX:['TRXUSD','XTRXZUSD'],XTZ:['XTZUSD','XXTZZUSD'],INJ:['INJUSD','XINJZUSD'],RENDER:['RENDERUSD','XRENDERZUSD'],PEPE:['PEPEUSD','XPEPEZUSD'],SHIB:['SHIBUSD','XSHIBZUSD'],USDC:['USDCUSD','XUSDCZUSD'],BTC:['XXBTZUSD','XBTUSD','BTCUSD'],ETH:['XETHZUSD','ETHUSD'],XRP:['XXRPZUSD','XRPUSD'],SOL:['SOLUSD'],FLR:['FLRUSD'],ADA:['ADAUSD'],AVAX:['AVAXUSD'],LINK:['LINKUSD'],DOGE:['XXDGZUSD','XDGUSD','DOGEUSD'],XLM:['XXLMZUSD','XLMUSD']};
 const intervals = new Set([1,5,15,30,60,240,1440,10080,21600]);
 const macroCatalog=[
@@ -30,12 +30,17 @@ async function upstream(path, ttl=4000, force=false) {
 }
 async function discoverMarkets(){
  if(marketDirectory&&(!marketDirectory.errors.length?Date.now()-marketDirectoryAt<30*60000:marketDirectory.assets.length>0&&Date.now()-marketDirectoryAt<60000))return marketDirectory;
+ if(marketDirectory&&!marketDirectoryPending){discoverMarketIcons().catch(()=>{});marketDirectoryPending=loadMarketDirectory();marketDirectoryPending.catch(()=>{}).finally(()=>{marketDirectoryPending=null});return marketDirectory}
  if(marketDirectoryPending)return marketDirectoryPending;
- marketDirectoryPending=(async()=>{let assets=new Map(),errors=[],add=(symbol,name,venue,pair,value={})=>{symbol=canonicalSymbol(symbol);if(!symbolPattern.test(symbol)||symbol==='USD')return;let a=assets.get(symbol)||{symbol,name:canonicalSymbol(name||symbol),venues:[],pairs:{}};if(name)a.name=name;a.venues=[...new Set([...a.venues,venue])];a.pairs[venue]={pair,...value};assets.set(symbol,a)};
+ marketDirectoryPending=loadMarketDirectory();
+ try{return await marketDirectoryPending}finally{marketDirectoryPending=null}
+}
+async function loadMarketDirectory(){
+ let assets=new Map(),errors=[],add=(symbol,name,venue,pair,value={})=>{symbol=canonicalSymbol(symbol);if(!symbolPattern.test(symbol)||symbol==='USD')return;let a=assets.get(symbol)||{symbol,name:canonicalSymbol(name||symbol),venues:[],pairs:{}};if(name)a.name=name;a.venues=[...new Set([...a.venues,venue])];a.pairs[venue]={pair,...value};assets.set(symbol,a)};
   let results=await Promise.allSettled([
    upstream('AssetPairs',1800000,true),
-   exchangeFetch('https://api.exchange.coinbase.com/products',{headers:{Accept:'application/json','User-Agent':'NaluMarkets/1.0'}},10000).then(r=>r.json()),
-   exchangeFetch('https://www.bitstamp.net/api/v2/markets/',{headers:{Accept:'application/json','User-Agent':'NaluMarkets/1.0'}},10000).then(r=>r.json())
+   exchangeFetch('https://api.exchange.coinbase.com/products',{headers:{Accept:'application/json','User-Agent':'NaluMarkets/1.0'}},6000).then(r=>r.json()),
+   exchangeFetch('https://www.bitstamp.net/api/v2/markets/',{headers:{Accept:'application/json','User-Agent':'NaluMarkets/1.0'}},6000).then(r=>r.json())
   ]);
   if(results[0].status==='fulfilled'&&results[0].value?.result){for(const [key,v] of Object.entries(results[0].value.result)){if(v?.wsname?.endsWith('/USD')&&['online','post_only'].includes(v.status))add(v.wsname.slice(0,-4),v.wsname.slice(0,-4),'kraken',key,{wsname:v.wsname,altname:v.altname})}}
   else errors.push('Kraken: '+(results[0].reason?.message||'invalid asset-pair list'));
@@ -44,13 +49,11 @@ async function discoverMarkets(){
   if(results[2].status==='fulfilled'&&Array.isArray(results[2].value)){for(const p of results[2].value)if(p.name?.endsWith('/USD')&&p.trading==='Enabled')add(p.name.slice(0,-4),p.name.slice(0,-4),'bitstamp',p.name.replace('/','').toLowerCase())}
   else errors.push('Bitstamp: '+(results[2].reason?.message||'invalid market list'));
   marketDirectory={assets:[...assets.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)),errors,at:Date.now()};marketDirectoryAt=Date.now();return marketDirectory;
- })();
- try{return await marketDirectoryPending}finally{marketDirectoryPending=null}
 }
 async function discoverMarketIcons(){
  if(marketIcons.size&&Date.now()-marketIconsAt<6*60*60000)return marketIcons;
  if(marketIconsPending)return marketIconsPending;
- marketIconsPending=(async()=>{let next=new Map();try{for(let page=1;page<=3;page++){let response=await exchangeFetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page='+page+'&sparkline=false',{headers:{Accept:'application/json','User-Agent':'NaluMarkets/1.0'}},12000),rows=await response.json();if(!Array.isArray(rows))break;for(let row of rows){let symbol=canonicalSymbol(row.symbol),image=String(row.image||'');if(!next.has(symbol)&&image.startsWith('https://'))next.set(symbol,image)}if(rows.length<250)break}if(next.size){marketIcons=next;marketIconsAt=Date.now()}}catch{}return marketIcons})();
+ marketIconsPending=(async()=>{let nextIcons=new Map(),nextNames=new Map(),nextRanks=new Map();try{for(let page=1;page<=4;page++){let response=await exchangeFetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page='+page+'&sparkline=false',{headers:{Accept:'application/json','User-Agent':'NaluMarkets/1.0'}},10000),rows=await response.json();if(!Array.isArray(rows))break;for(let row of rows){let symbol=canonicalSymbol(row.symbol),image=String(row.image||''),name=String(row.name||'').trim(),rank=Number(row.market_cap_rank)||2500;if(!nextIcons.has(symbol)&&image.startsWith('https://'))nextIcons.set(symbol,image);if(name&&!nextNames.has(symbol))nextNames.set(symbol,name);if(!nextRanks.has(symbol)||rank<nextRanks.get(symbol))nextRanks.set(symbol,rank)}if(rows.length<250)break}if(nextIcons.size){marketIcons=nextIcons;marketNames=nextNames;marketRanks=nextRanks;marketIconsAt=Date.now()}}catch{}return marketIcons})();
  try{return await marketIconsPending}finally{marketIconsPending=null}
 }
 async function marketAsset(symbol,venue){
@@ -88,8 +91,8 @@ async function route(request,env){
   return json({error:'Configured NaluLF transport is not implemented. Refusing to fabricate ledger observations.',contract,observations:[],status:'not-implemented'},503);
  }
  if(path==='/api/markets'){
-  const query=(u.searchParams.get('q')||'').trim().toUpperCase(),limit=Math.min(200,Math.max(1,Number(u.searchParams.get('limit'))||40)),offset=Math.max(0,Number(u.searchParams.get('offset'))||0),venue=(u.searchParams.get('venue')||'').toLowerCase();
-  try{const directory=await discoverMarkets(),iconsPending=discoverMarketIcons(),icons=await Promise.race([iconsPending,new Promise(resolve=>setTimeout(()=>resolve(marketIcons),1500))]),score=a=>!query?0:a.symbol===query?-100:a.symbol.startsWith(query)?-50:a.symbol.includes(query)?-25:a.name.toUpperCase().startsWith(query)?-15:0,filtered=directory.assets.filter(a=>(!venue||a.venues.includes(venue))&&(!query||a.symbol.includes(query)||a.name.toUpperCase().includes(query))).sort((a,b)=>score(a)-score(b)||b.venues.length-a.venues.length||a.symbol.localeCompare(b.symbol));iconsPending.catch(()=>{});let assets=filtered.slice(offset,offset+limit).map(a=>({...a,icon:icons.get(a.symbol)||'',chartable:{kraken:a.venues.includes('kraken'),coinbase:a.venues.includes('coinbase'),bitstamp:a.venues.includes('bitstamp')}}));return json({assets,errors:directory.errors,total:filtered.length,returned:assets.length,offset,nextOffset:offset+assets.length<filtered.length?offset+assets.length:null,at:directory.at})}
+  const query=(u.searchParams.get('q')||'').trim().toUpperCase(),compactQuery=query.replace(/[^A-Z0-9]/g,''),limit=Math.min(500,Math.max(1,Number(u.searchParams.get('limit'))||50)),offset=Math.max(0,Number(u.searchParams.get('offset'))||0),venue=(u.searchParams.get('venue')||'').toLowerCase();
+  try{const iconsPending=discoverMarketIcons(),directory=await discoverMarkets(),icons=await Promise.race([iconsPending,new Promise(resolve=>setTimeout(()=>resolve(marketIcons),1000))]),terms=a=>[a.symbol,a.name,...Object.values(a.pairs).flatMap(p=>[p.pair,p.altname,p.wsname]),marketNames.get(a.symbol)].filter(Boolean).map(x=>String(x).toUpperCase()),score=a=>!query?(marketRanks.get(a.symbol)||5000):a.symbol===query?-200:a.symbol.startsWith(query)?-150:a.symbol.includes(query)?-100:terms(a).some(x=>x.startsWith(query))?-75:terms(a).some(x=>x.includes(query))?-40:0,filtered=directory.assets.filter(a=>(!venue||a.venues.includes(venue))&&(!query||terms(a).some(x=>x.includes(query)||compactQuery&&x.replace(/[^A-Z0-9]/g,'').includes(compactQuery)))).sort((a,b)=>score(a)-score(b)||b.venues.length-a.venues.length||(marketRanks.get(a.symbol)||5000)-(marketRanks.get(b.symbol)||5000)||a.symbol.localeCompare(b.symbol));iconsPending.catch(()=>{});let assets=filtered.slice(offset,offset+limit).map(a=>({...a,name:marketNames.get(a.symbol)||a.name,icon:icons.get(a.symbol)||'',chartable:{kraken:a.venues.includes('kraken'),coinbase:a.venues.includes('coinbase'),bitstamp:a.venues.includes('bitstamp')}}));return json({assets,errors:directory.errors,total:filtered.length,returned:assets.length,offset,nextOffset:offset+assets.length<filtered.length?offset+assets.length:null,at:directory.at})}
   catch(e){return json({error:'Market discovery unavailable: '+e.message},502)}
  }
  if(path==='/api/depth'){

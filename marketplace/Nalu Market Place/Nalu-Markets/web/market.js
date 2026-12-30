@@ -47,7 +47,7 @@ const Market = (() => {
  function retry(g){if(g!==generation||!active)return;streamState='polling';notify('status');clearTimeout(reconnect);reconnect=setTimeout(connect,Math.min(60000,2000*2**Math.min(retries++,5)))}
  function watch(s,tf){active=true;watched={s,tf};lastCandleUpdate=0;connect();refreshQuotes()}
  function addSymbol(s){if(typeof s==='string'&&!symbols.includes(s))symbols.push(s)}
- setInterval(()=>{if(!active)return;if(socket?.readyState===1&&Date.now()-lastSocketMessage>25000){socket.close()}refreshQuotes();notify('status')},20000);
+ setInterval(()=>{if(!active||typeof document!=='undefined'&&document.hidden)return;if(socket?.readyState===1&&Date.now()-lastSocketMessage>25000){socket.close()}refreshQuotes();notify('status')},20000);
  async function clearArchive(){try{const db=await archiveDB;if(db)await new Promise(resolve=>{const tx=db.transaction('candles','readwrite');tx.objectStore('candles').clear();tx.oncomplete=tx.onerror=tx.onabort=()=>resolve()})}catch{}}
  function prepend(s,tf,rows){let k=key(s,tf),old=cache.get(k);let out={...old,rows:normalize([...rows,...(old?.rows||[])])};cache.set(k,out);return out}
  return {prepend,clearArchive,intervals,symbols,addSymbol,cache,quotes,error:(s,tf)=>errors.get(key(s,tf)),history,watch,stop,refreshQuotes,subscribe:f=>listeners.add(f),get:(s,tf)=>cache.get(key(s,tf)),streaming:()=>streamState==='streaming'&&Date.now()-lastCandleUpdate<45000,status:()=>streamState,valid,normalize,merge};

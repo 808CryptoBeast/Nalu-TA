@@ -708,7 +708,7 @@
         point.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inspect(); } });
       });
       let theme = stored === 'light' || stored === 'dark' ? stored : (media.matches ? 'light' : 'dark');
-      let frame = 0, visible = !document.hidden, px = .5, py = .42, targetX = .5, targetY = .42;
+      let frame = 0, visible = !document.hidden, inView = true, px = .5, py = .42, targetX = .5, targetY = .42, lastPaint = 0;
 
       function applyTheme(nextTheme) {
         theme = nextTheme;
@@ -732,7 +732,12 @@
 
       function draw(time) {
         frame = 0;
-        if (!visible) return;
+        if (!visible || !inView) return;
+        if (matchMedia('(pointer: coarse)').matches && time - lastPaint < 33) {
+          frame = requestAnimationFrame(draw);
+          return;
+        }
+        lastPaint = time;
         const w = canvas.clientWidth, h = canvas.clientHeight, t = time / 1000;
         ctx.clearRect(0, 0, w, h);
         px += (targetX - px) * .06;
@@ -774,7 +779,7 @@
       }
 
       function start() {
-        if (!visible || frame || reduced.matches) return;
+        if (!visible || !inView || frame || reduced.matches) return;
         frame = requestAnimationFrame(draw);
       }
       function stop() {
@@ -783,6 +788,7 @@
       }
 
       mark.addEventListener('pointermove', event => {
+        if (matchMedia('(pointer: coarse)').matches) return;
         const rect = mark.getBoundingClientRect();
         targetX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
         targetY = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
@@ -796,6 +802,10 @@
       reduced.addEventListener('change', () => { reduced.matches ? stop() : start(); });
       window.addEventListener('resize', resize, { passive: true });
       new ResizeObserver(resize).observe(mark);
+      new IntersectionObserver(entries => {
+        inView = entries[0]?.isIntersecting !== false;
+        inView ? start() : stop();
+      }, { rootMargin: '100px' }).observe(mark);
       applyTheme(theme);
       resize();
       start();

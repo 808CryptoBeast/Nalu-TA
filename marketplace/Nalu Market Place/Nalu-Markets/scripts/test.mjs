@@ -12,6 +12,8 @@ assert.match(appSource,/pointermove',e=>[\s\S]*?queueDraw\(\)/);
 assert.match(appSource,/function chartPalette\(\)/);
 assert.match(appSource,/marketSearchController\?\.abort\(\)/);
 assert.match(appSource,/AbortSignal\.any/);
+assert.match(appSource,/staticMarketSearch/);
+assert.match(appSource,/The API returned an HTML or invalid response instead of JSON/);
 assert.match(appSource,/touchPointers\.size===2/);
 assert.match(appSource,/activePage!=='chart'/);
 assert.match(appSource,/document\.hidden/);

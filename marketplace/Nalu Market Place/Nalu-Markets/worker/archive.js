@@ -81,12 +81,13 @@ async function monitor(db,collect=true){const now=Date.now(),alerts=(await db.pr
  let status={at:now,historical,checked:alerts.length-errors.filter(x=>!x.includes('/')).length,triggered:fired.length,collected,errors};if(collect)await db.prepare("INSERT INTO monitor_state(key,value) VALUES('last_run',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(status)).run();return {...status,fired}}
 function mutationAllowed(request){let origin=request.headers.get('Origin');return !origin||origin===new URL(request.url).origin}
 async function archiveRoute(request,env,u){let path=u.pathname,db=env?.DB;
- if(!['/api/archive','/api/archive/import','/api/archive/coinbase','/api/archive/bitstamp','/api/archive/overview','/api/archive/backfill','/api/archive/integrity','/api/alerts','/api/monitor','/api/monitor/status'].includes(path))return null;
+ if(!['/api/archive','/api/archive/import','/api/archive/coinbase','/api/archive/bitstamp','/api/archive/overview','/api/archive/backfill','/api/archive/integrity','/api/command/overview','/api/alerts','/api/monitor','/api/monitor/status'].includes(path))return null;
  if(!db)return json({error:'Cloud archive database unavailable'},503);
  if(request.method!=='GET'&&!mutationAllowed(request))return json({error:'Cross-origin write rejected'},403);
  try{
  if(path==='/api/archive/overview'&&request.method==='GET')return json(await archiveOverview(db));
  if(path==='/api/archive/integrity'&&request.method==='GET')return json(await integrityOverview(db));
+ if(path==='/api/command/overview'&&request.method==='GET')return json(await commandOverview(db));
  if(path==='/api/archive/backfill'&&request.method==='POST')return json({jobs:await collectHistorical(db,2),...await archiveOverview(db)});
  if(path==='/api/archive'&&request.method==='GET'){let symbol=String(u.searchParams.get('symbol')||'').toUpperCase(),i=Number(u.searchParams.get('interval')),b=Number(u.searchParams.get('before')||Date.now()+DAY),requested=u.searchParams.get('venue'),venue=requested==='coinbase'||requested==='bitstamp'?requested:'kraken',limit=Math.min(20000,Math.max(1,Number(u.searchParams.get('limit'))||3000));if(!symbolPattern.test(symbol)||!archiveIntervals.has(i)||!Number.isFinite(b))return json({error:'Invalid archive query'},400);let rows=await stored(db,venue,symbol,i,b,limit);return json({venue,symbol,interval:i,candles:rows,coverage:await coverage(db,symbol,i)})}
  if(path==='/api/archive/import'&&request.method==='POST'){let {symbol,interval,rows}=await request.json();symbol=String(symbol||'').toUpperCase();if(!symbolPattern.test(symbol)||!archiveIntervals.has(interval)||!Array.isArray(rows)||rows.length<1||rows.length>2000||rows.some(b=>!validBar(b)||b.t%(interval*60000)!==0||b.t+interval*60000>Date.now()))return json({error:'Invalid or unclosed archive rows'},400);await storeBars(db,'kraken-import',symbol,interval,rows);return json({accepted:rows.length,coverage:await coverage(db,symbol,interval)})}
@@ -141,4 +142,16 @@ async function archiveOverview(db){
 async function integrityOverview(db){
  const candles=(await db.prepare("SELECT venue,symbol,interval,t FROM market_candles WHERE interval IN (1,5,15,30,60,240,1440,10080) ORDER BY venue,symbol,interval,t").all()).results||[],coverage=integrityCoverage(candles),directory=await discoverMarkets(),last=await db.prepare("SELECT value FROM monitor_state WHERE key='last_run'").first(),sync=(await db.prepare("SELECT provider,status,COUNT(*) datasets,MAX(last_success) lastSuccess,SUM(retry_count) retries FROM archive_sync GROUP BY provider,status").all()).results||[],providerRows=['kraken','coinbase','bitstamp'].map(provider=>({provider,pairs:directory.assets.filter(a=>a.pairs[provider]).length,healthy:!directory.errors.some(e=>e.toLowerCase().startsWith(provider+':')),error:directory.errors.find(e=>e.toLowerCase().startsWith(provider+':'))||null,lastDiscovery:directory.at,sync:sync.filter(x=>x.provider===provider)}));
  return {at:Date.now(),providers:providerRows,series:coverage.length,missing:coverage.reduce((s,x)=>s+x.missing,0),stale:coverage.filter(x=>x.stale).length,gaps:coverage.flatMap(x=>x.gaps.map(g=>({...g,venue:x.venue,symbol:x.symbol,interval:x.interval}))).sort((a,b)=>b.missing-a.missing).slice(0,200),coverage,monitor:last?JSON.parse(last.value):null};
+}
+async function commandOverview(db){
+ const day=Date.now()-DAY,[totals,added,checkpoints,revisions,overview,integrity]=await Promise.all([
+  db.prepare("SELECT COUNT(*) AS candles,COUNT(DISTINCT symbol) AS markets,MIN(t) AS first,MAX(t) AS last FROM market_candles").first(),
+  db.prepare("SELECT COUNT(*) AS candles,COUNT(DISTINCT symbol) AS markets FROM market_candles WHERE t>=?").bind(day).first(),
+  db.prepare("SELECT provider,status,COUNT(*) AS datasets,MAX(last_success) AS lastSuccess,SUM(retry_count) AS retries FROM archive_sync GROUP BY provider,status").all(),
+  db.prepare("SELECT COUNT(*) AS corrections FROM archive_revisions WHERE revised_at>=?").bind(day).first(),
+  archiveOverview(db),
+  integrityOverview(db)
+ ]);
+ const jobs=checkpoints.results||[],active=overview.assets.reduce((n,a)=>n+(a.queue?.status==='running'?1:0),0)+jobs.filter(j=>j.status==='syncing').reduce((n,j)=>n+j.datasets,0),failed=jobs.filter(j=>j.status==='error').reduce((n,j)=>n+j.datasets,0),pending=jobs.filter(j=>j.status==='queued').reduce((n,j)=>n+j.datasets,0);
+ return {environment:'cloud-worker',observedAt:Date.now(),freshness:'observed',archive:{candles:Number(totals?.candles||0),markets:Number(totals?.markets||0),first:totals?.first||null,last:totals?.last||null,addedToday:Number(added?.candles||0),marketsUpdatedToday:Number(added?.markets||0),correctionsToday:Number(revisions?.corrections||0)},synchronization:{active,pending,failed,staleLeases:overview.staleLeases+overview.staleSyncLeases,jobs},integrity:{series:integrity.series,missingIntervals:integrity.missing,staleSeries:integrity.stale,gaps:integrity.gaps},providers:integrity.providers,monitor:integrity.monitor,coverage:overview.assets,limitations:{r2:'not-configured: no R2 analytics binding',workers:'not-configured: no Cloudflare analytics API token',d1:'partial: D1 archive rows are measured; platform read/write quotas are unavailable',cost:'unavailable: Cloudflare billing and usage analytics are not configured'}};
 }

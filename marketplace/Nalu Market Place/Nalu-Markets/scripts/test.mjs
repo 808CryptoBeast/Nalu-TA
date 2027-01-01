@@ -49,6 +49,8 @@ assert.match(appSource,/state\.chartViews\[key\]/);
 assert.match(appSource,/indicatorViews/);
 assert.match(appSource,/mode:'independent'/);
 assert.match(appSource,/pane\.mode==='independent'/);
+assert.match(appSource,/loadCommandCenter/);
+assert.match(appSource,/command\.id='commandPanel'/);
 assert.match((await readFile('web/index.html','utf8')),/inputmode="search"[\s\S]*aria-live="polite"/);
 assert.match((await readFile('../../index.html','utf8')),/IntersectionObserver/);
 const TA=vm.runInNewContext(source+'\nTA');

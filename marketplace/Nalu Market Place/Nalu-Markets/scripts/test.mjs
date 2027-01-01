@@ -27,8 +27,8 @@ assert.match(appSource,/new URLSearchParams\(location\.search\)\.has\('workstati
 assert.match(appSource,/axisTag\('PCL '/);
 assert.match(appSource,/axisTag\(crossTime/);
 assert.match((await readFile('web/index.html','utf8')),/id="restorePaneLayout"/);
-assert.equal(viewport.clampLeft(-40,100,200),0);
-assert.equal(viewport.clampLeft(150,100,200),100);
+assert.equal(viewport.clampLeft(-1000,100,200),-85);
+assert.equal(viewport.clampLeft(1000,100,200),185);
 assert.deepEqual(JSON.parse(JSON.stringify(viewport.zoom(50,100,200,2,.5))),{count:200,left:0});
 assert.ok(Math.abs(viewport.scale(110,'percent',100)-10)<1e-12);
 assert.ok(Math.abs(viewport.scale(110,'indexed',100)-110)<1e-12);
@@ -39,6 +39,13 @@ assert.deepEqual(JSON.parse(JSON.stringify(viewport.niceTicks(0,10,5))).values,[
 assert.equal(viewport.density([{o:1,h:3,l:0,c:2},{o:2,h:4,l:1,c:3}],.4).length,1);
 assert.ok(Math.abs(viewport.candleWidth(5)-3.4)<1e-12);
 assert.equal(viewport.timeLabel(Date.UTC(2025,0,2,3,4),'1h'),'03:04');
+let virtualRows=[{t:Date.UTC(2024,0,1)},{t:Date.UTC(2024,0,2)}];
+assert.equal(viewport.timestampAt(2,virtualRows,'1d'),Date.UTC(2024,0,3));
+assert.ok(viewport.timestampAt(-10,virtualRows,'1d')<virtualRows[0].t);
+assert.equal(viewport.zoom(50,10,200,.5,.5).count,5);
+assert.ok(viewport.zoom(50,10,200,.5,.5).left>45);
+assert.match(appSource,/persistChartView/);
+assert.match(appSource,/state\.chartViews\[key\]/);
 assert.match((await readFile('web/index.html','utf8')),/inputmode="search"[\s\S]*aria-live="polite"/);
 assert.match((await readFile('../../index.html','utf8')),/IntersectionObserver/);
 const TA=vm.runInNewContext(source+'\nTA');

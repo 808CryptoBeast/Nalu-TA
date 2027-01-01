@@ -106,7 +106,7 @@ async function route(request,env){
   const symbol=(u.searchParams.get('symbol')||'').toUpperCase(),interval=Number(u.searchParams.get('interval'));
   if(!symbolPattern.test(symbol)||!intervals.has(interval))return json({error:'Unsupported symbol or interval'},400);
   if(!await marketAsset(symbol,'kraken'))return json({error:'Asset unavailable on Kraken USD'},400);
-  try{let {receivedAt,rows}=await krakenBars(symbol,interval);let archiveError=null,archived=[];if(env?.DB){try{await storeBars(env.DB,'kraken',symbol,interval,rows.filter(b=>b.t+interval*60000<=Date.now()));archived=await stored(env.DB,'kraken',symbol,interval,Date.now()+DAY,interval===1440?20000:4000)}catch(e){archiveError=e.message}}return json({source:'Kraken spot',symbol,interval,receivedAt,candles:normalized([...archived,...rows]),archiveError});
+  try{let {receivedAt,rows}=await coordinated('kraken:'+symbol+':'+interval,()=>krakenBars(symbol,interval));let archiveError=null,archived=[],sync=null;if(env?.DB){try{sync=await storeBarsIdempotent(env.DB,'kraken',symbol,interval,rows.filter(b=>b.t+interval*60000<=Date.now()),{revisions:true});archived=await stored(env.DB,'kraken',symbol,interval,Date.now()+DAY,interval===1440?20000:4000);await syncCheckpoint(env.DB,'kraken',symbol,interval,{lastReceived:rows.at(-1)?.t,lastStored:rows.filter(b=>b.t+interval*60000<=Date.now()).at(-1)?.t,status:'ok'})}catch(e){archiveError=e.message;await syncCheckpoint(env.DB,'kraken',symbol,interval,{status:'error',error:String(e.message).slice(0,180)}).catch(()=>{})}}return json({source:'Kraken spot',symbol,interval,receivedAt,candles:normalized([...archived,...rows]),archiveError,sync});
   }catch(e){return json({error:'Kraken OHLC unavailable: '+e.message},502)}
  }
  if(path==='/api/tickers'){

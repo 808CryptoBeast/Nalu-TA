@@ -18,6 +18,10 @@ assert.match(appSource,/The API returned an HTML or invalid response instead of 
 assert.match(appSource,/touchPointers\.size===2/);
 assert.match(appSource,/activePage!=='chart'/);
 assert.match(appSource,/document\.hidden/);
+assert.match(appSource,/function applyPaneControl/);
+assert.match(appSource,/diagnosticSnapshot/);
+assert.match(appSource,/visible:naluMetrics\.rendered/);
+assert.match((await readFile('web/index.html','utf8')),/id="restorePaneLayout"/);
 assert.equal(viewport.clampLeft(-40,100,200),0);
 assert.equal(viewport.clampLeft(150,100,200),100);
 assert.deepEqual(JSON.parse(JSON.stringify(viewport.zoom(50,100,200,2,.5))),{count:200,left:0});

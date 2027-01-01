@@ -22,5 +22,33 @@ const ChartViewport=(()=>{
   if(mode==='percent'||mode==='indexed'){if(!(base>0))return null;return base*(mode==='percent'?1+value/100:value/100)}
   return value;
  }
- return {MIN_BARS,normalizedCount,maxLeft,clampLeft,zoom,scale,unscale};
+ function niceStep(range,target=6){
+  if(!(range>0))return 1;
+  let rough=range/Math.max(2,target),power=10**Math.floor(Math.log10(rough)),fraction=rough/power;
+  return (fraction<=1?1:fraction<=2?2:fraction<=2.5?2.5:fraction<=5?5:10)*power;
+ }
+ function niceTicks(low,high,target=6){
+  let step=niceStep(high-low,target),start=Math.floor(low/step)*step,end=Math.ceil(high/step)*step,out=[];
+  for(let value=start;value<=end+step*.5&&out.length<20;value+=step)if(value>=low-step*.01&&value<=high+step*.01)out.push(value);
+  return {step,values:out};
+ }
+ function candleWidth(step){let raw=Math.max(.7,step*.68);return Math.min(raw,Math.max(1,step-1))}
+ function density(rows,size){
+  if(size>=1)return rows.map((row,offset)=>({row,offset,end:offset}));
+  let group=Math.max(1,Math.ceil(1/size)),out=[];
+  for(let offset=0;offset<rows.length;offset+=group){
+   let batch=rows.slice(offset,offset+group),first=batch[0],last=batch.at(-1);
+   out.push({row:{...last,o:first.o,h:Math.max(...batch.map(x=>x.h)),l:Math.min(...batch.map(x=>x.l)),c:last.c,v:batch.reduce((sum,x)=>sum+x.v,0)},offset,end:offset+batch.length-1});
+  }
+  return out;
+ }
+ function timeLabel(timestamp,timeframe){
+  let d=new Date(timestamp);
+  if(tfMsFor(timeframe)<=3600000)return d.toISOString().slice(11,16);
+  if(timeframe==='1Y')return String(d.getUTCFullYear());
+  if(timeframe==='1M'||timeframe==='3M')return d.toISOString().slice(0,7);
+  return d.toISOString().slice(5,10);
+ }
+ function tfMsFor(timeframe){return ({'1m':60000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000,'1d':86400000,'1w':604800000,'15d':1296000000,'1M':2592000000,'3M':7776000000,'1Y':31536000000})[timeframe]||14400000}
+ return {MIN_BARS,normalizedCount,maxLeft,clampLeft,zoom,scale,unscale,niceStep,niceTicks,candleWidth,density,timeLabel};
 })();

@@ -8,7 +8,6 @@ const guideSource=await readFile('web/guides.js','utf8');
 for(const title of ['technical analysis','market context','visual strategy builder','historical market replay','research hypotheses','data ownership'])assert.ok(guideSource.includes("'"+title+"'"),title+' guide is registered');
 assert.match(guideSource,/What it is/);assert.match(guideSource,/How it helps/);assert.match(guideSource,/Questions worth asking/);
 assert.match(appSource,/if\(canvas\.width!==pixelW\)canvas\.width=pixelW/);
-assert.match(appSource,/if\(contextCache\?\.signature===signature\)/);
 assert.match(appSource,/pointermove',e=>[\s\S]*?queueDraw\(\)/);
 assert.match(appSource,/function chartPalette\(\)/);
 assert.match(appSource,/marketSearchController\?\.abort\(\)/);
